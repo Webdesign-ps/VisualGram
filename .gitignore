@@ -1,0 +1,9 @@
+/VisualGram-Client/
+/visualgram-output/
+/.visualgram.env
+/.visualgram.env.*
+*.ipa
+*.mobileprovision
+*.p12
+*.pem
+*.key
