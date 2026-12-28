@@ -1,0 +1,168 @@
+{
+  "upstream": "4334a025cfdfcbf10ed5d98d5f07914797e7c19f",
+  "method": "fresh exact upstream bytes for all patch targets, git apply --check and git apply --binary, full filename/byte validation",
+  "verified_target_count": 27,
+  "tested_with_genuine_full_ios_build": false,
+  "files": [
+    {
+      "operation": "D",
+      "path": ".github/workflows/build.yml"
+    },
+    {
+      "operation": "A",
+      "path": ".github/workflows/visualgram-build.yml",
+      "bytes": 2743,
+      "sha256": "9050ffd89a2bdaf84ca1545bf0f47beac5447a63f7fb5225faafd4a608ccbeda"
+    },
+    {
+      "operation": "M",
+      "path": ".gitignore",
+      "bytes": 2604,
+      "sha256": "2537822962a28d858c892f92b59b80720b2eea84644f821f43ad2cfcffa7bd0c"
+    },
+    {
+      "operation": "M",
+      "path": "Telegram/BUILD",
+      "bytes": 65361,
+      "sha256": "748c059cc0bd46f119c54468d2fb74348058c2916150e9a0e58eb77d0bae4231"
+    },
+    {
+      "operation": "A",
+      "path": "Telegram/Telegram-iOS/VisualGram.xcassets/AppIcon.appiconset/Contents.json",
+      "bytes": 206,
+      "sha256": "c4aeb72200b725286230ca33efd51482904190d419fdd2903d0f5267736f0f59"
+    },
+    {
+      "operation": "A",
+      "path": "Telegram/Telegram-iOS/VisualGram.xcassets/AppIcon.appiconset/VisualGram.png",
+      "bytes": 161840,
+      "sha256": "d79ae0ea4f497f03169d2f79c43beccbb71ed53d12e93db2a1f932662f411d90"
+    },
+    {
+      "operation": "A",
+      "path": "Telegram/Telegram-iOS/VisualGram.xcassets/Contents.json",
+      "bytes": 60,
+      "sha256": "f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f"
+    },
+    {
+      "operation": "M",
+      "path": "Telegram/Telegram-iOS/ar.lproj/InfoPlist.strings",
+      "bytes": 1997,
+      "sha256": "c3484c279b9df98b0f13db96e32a938f9a1cba7416258e782081cb014340c38b"
+    },
+    {
+      "operation": "M",
+      "path": "Telegram/Telegram-iOS/ko.lproj/InfoPlist.strings",
+      "bytes": 1594,
+      "sha256": "2b36660b91fe7593fe98493f3c502d3b19bf6ffdf06466440603afae7fb9629d"
+    },
+    {
+      "operation": "M",
+      "path": "build-system/Make/Make.py",
+      "bytes": 66011,
+      "sha256": "55adee3bda39f603928534532c0564d3624efcfe0e0192e1d41c049f1e509a4f"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/SettingsUI/BUILD",
+      "bytes": 9626,
+      "sha256": "b875db5d9fc262dbec0c40dab4caaa01a6fa322eb397a7432b924f9e2b3a9b79"
+    },
+    {
+      "operation": "A",
+      "path": "submodules/SettingsUI/Sources/VisualGram/VisualGramCatalog.swift",
+      "bytes": 13440,
+      "sha256": "3719d277830c20ca2e67bb6366c56a5bcc511b7e359b70e6a3c3f77f0aed1801"
+    },
+    {
+      "operation": "A",
+      "path": "submodules/SettingsUI/Sources/VisualGram/VisualGramEmoji.swift",
+      "bytes": 4612,
+      "sha256": "a11e0ecfa48763bfb0f8f74997d825790ff2ba125d08154aeaaa664790497ad9"
+    },
+    {
+      "operation": "A",
+      "path": "submodules/SettingsUI/Sources/VisualGram/VisualGramSettings.swift",
+      "bytes": 33968,
+      "sha256": "0b289a3acba690a3d7c772d1fa9fec923dceed2f13a86e708e498febed9fc124"
+    },
+    {
+      "operation": "A",
+      "path": "submodules/SettingsUI/Sources/VisualGram/VisualGramState.swift",
+      "bytes": 10214,
+      "sha256": "daf4173422954b1813b82091dbca0b1dfb9d3bff6fe983731a0fa7d3b497003f"
+    },
+    {
+      "operation": "A",
+      "path": "submodules/SettingsUI/Sources/VisualGram/VisualGramStrings.swift",
+      "bytes": 9752,
+      "sha256": "4f5f48e8643615268ecc7d1b126b7036744463cfce143465260ffd6df2252ec8"
+    },
+    {
+      "operation": "A",
+      "path": "submodules/SettingsUI/Sources/VisualGramSettingsController.swift",
+      "bytes": 2814,
+      "sha256": "762e10240dda9809eb5b64d829456df172f3b29ba6036cedaaf6a334aed940a6"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift",
+      "bytes": 124178,
+      "sha256": "422675d774ab8d08fd19766aaed0e943385ecefd46b09a1d848e0a15540824a0"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift",
+      "bytes": 420540,
+      "sha256": "bf64a709cfb0784cf2b5413e528dff1fb4cc113f0510df71c9fe0983509360ff"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift",
+      "bytes": 23137,
+      "sha256": "2617b5638851d02e76ab79be07d0fe13e6421173c6710c5e4ab1d1efad4dcda4"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift",
+      "bytes": 32830,
+      "sha256": "dabe215612d725dc3cb8f3a8be1a93e18b5ef3403949dac3fa9844d7cfb0caad"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/TelegramUI/Sources/AppDelegate.swift",
+      "bytes": 194573,
+      "sha256": "5e9370b7aebc7304c8ffbdad42ed8d299086bade8e4ab5bfce7051342e0d0a05"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/INSTALL-UK.md",
+      "bytes": 12325,
+      "sha256": "0c967b1791d977061e08c41134c946a3b9e5837b3c76c68ec61f26aadf743fb0"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/build.py",
+      "bytes": 14608,
+      "sha256": "6eca5579d30f87ae2984254e4a34adc1d6b0b3bf72f9b8e3cb6be4f2e246c953"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/run-core-tests.sh",
+      "bytes": 921,
+      "sha256": "5ea331c04b7cea840e6d510b77d0d17b6d7ffbb9711abe9073ed26a54bb6f364"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/test_build.py",
+      "bytes": 2694,
+      "sha256": "41b6973d87efb07b5fcd47d020c47c788b68e428567edb4b47085d4cca6e3eea"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/tests/VisualGramStateTests.swift",
+      "bytes": 9960,
+      "sha256": "04063b2a1cbc8d9995d13a13542b797630b0ff78f89794f6ae67f4f0809b5393"
+    }
+  ]
+}
