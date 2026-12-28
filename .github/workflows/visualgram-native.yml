@@ -1,0 +1,110 @@
+name: VisualGram native iPhone build (private, free-only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      verified_free_only:
+        description: Verified account has no paid overage path and at least USD 10 of included compute remaining, plus 400 MB of artifact allowance
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visualgram-private-native-build
+  cancel-in-progress: false
+
+jobs:
+  native:
+    # This is deliberately not callable on pushes, public repositories, or failed-job reruns.
+    if: github.event.repository.private && github.run_attempt == 1 && inputs.verified_free_only
+    runs-on: xcode-27
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Validate credentials and pinned host, without displaying credentials
+        env:
+          VISUALGRAM_API_ID: ${{ secrets.VISUALGRAM_API_ID }}
+          VISUALGRAM_API_HASH: ${{ secrets.VISUALGRAM_API_HASH }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VISUALGRAM_API_ID" =~ ^[1-9][0-9]{0,9}$ && "$VISUALGRAM_API_HASH" =~ ^[a-fA-F0-9]{32}$ ]] || {
+            echo 'Missing or malformed repository Telegram app secrets.' >&2
+            exit 1
+          }
+          [[ "$(uname -m)" == arm64 ]]
+          [[ "$(sw_vers -productVersion | cut -d. -f1)" == 27 ]]
+          [[ "$(xcodebuild -version | sed -n '1p')" == 'Xcode 27.1' ]] || {
+            echo 'Exact Xcode 27.1 is unavailable; stop rather than change toolchain.' >&2
+            exit 1
+          }
+          xcodebuild -version
+          df -h "$RUNNER_TEMP"
+      - name: Verify source package and restore exact pinned upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s  %s\n' '2ff16b1e671172100d351f86ebc3fe84623f8eb19d1821971dd8419da79e2148' VisualGram.patch | shasum -a 256 -c -
+          bash bootstrap.sh "$RUNNER_TEMP/VisualGramClient"
+          cd "$RUNNER_TEMP/VisualGramClient"
+          test "$(git rev-parse HEAD)" = 4334a025cfdfcbf10ed5d98d5f07914797e7c19f
+          # Use only the already pinned submodule revisions. Shallow retrieval avoids unnecessary history.
+          git -c protocol.file.allow=never submodule update --init --recursive --depth 1 --jobs 4
+          python3 tools/visualgram/build.py preflight
+          git diff --check
+      - name: Re-run portable regression checks on the pinned Apple toolchain
+        working-directory: ${{ runner.temp }}/VisualGramClient
+        run: |
+          python3 -m unittest discover -s tools/visualgram -v
+          bash tools/visualgram/run-core-tests.sh
+      - name: Build the native device IPA, packaging signature only
+        working-directory: ${{ runner.temp }}/VisualGramClient
+        env:
+          VISUALGRAM_API_ID: ${{ secrets.VISUALGRAM_API_ID }}
+          VISUALGRAM_API_HASH: ${{ secrets.VISUALGRAM_API_HASH }}
+          VISUALGRAM_BUNDLE_ID: ${{ vars.VISUALGRAM_BUNDLE_ID || 'org.visualgram.client' }}
+          VISUALGRAM_BUILD_NUMBER: ${{ github.run_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          python3 tools/visualgram/build.py sideload --build-number "$VISUALGRAM_BUILD_NUMBER" --output "$RUNNER_TEMP/visualgram-result"
+      - name: Allow-list artifact files and cap size below the included storage threshold
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'visualgram-result'
+          allowed = {'BuildReceipt.json', 'SHA256SUMS', 'VisualGram-Sideload-Candidate.ipa'}
+          found = {f.name for f in root.iterdir()}
+          assert found == allowed, found
+          assert all(f.is_file() and not f.is_symlink() for f in root.iterdir())
+          size = sum(f.stat().st_size for f in root.iterdir())
+          if size > 390_000_000:
+              raise SystemExit('Refusing artifact storage: output exceeds the 390 MB cap.')
+          ipa = root / 'VisualGram-Sideload-Candidate.ipa'
+          expected = (root / 'SHA256SUMS').read_text().split()[0]
+          with ipa.open('rb') as handle:
+              observed = hashlib.file_digest(handle, 'sha256').hexdigest()
+          receipt = json.loads((root / 'BuildReceipt.json').read_text())
+          assert expected == observed == receipt['sha256'] and receipt['mode'] == 'sideload'
+          print(f'Verified device candidate size: {size} bytes; SHA256 {observed}. Device install still unverified.')
+          PY
+      - name: Save private candidate (one day retention)
+        if: github.event.repository.private && inputs.verified_free_only
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: VisualGram-Device-Candidate-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/visualgram-result/VisualGram-Sideload-Candidate.ipa
+            ${{ runner.temp }}/visualgram-result/SHA256SUMS
+            ${{ runner.temp }}/visualgram-result/BuildReceipt.json
+          retention-days: 1
+          if-no-files-found: error
