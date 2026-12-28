@@ -89,8 +89,8 @@
     {
       "operation": "A",
       "path": "submodules/SettingsUI/Sources/VisualGram/VisualGramState.swift",
-      "bytes": 10214,
-      "sha256": "daf4173422954b1813b82091dbca0b1dfb9d3bff6fe983731a0fa7d3b497003f"
+      "bytes": 11239,
+      "sha256": "f049668fc61450aabcea7dfb568505adc747bf23f4a2396da9b2bef76614071c"
     },
     {
       "operation": "A",
@@ -149,8 +149,8 @@
     {
       "operation": "A",
       "path": "tools/visualgram/run-core-tests.sh",
-      "bytes": 921,
-      "sha256": "5ea331c04b7cea840e6d510b77d0d17b6d7ffbb9711abe9073ed26a54bb6f364"
+      "bytes": 1085,
+      "sha256": "03124a334e72a5fc50b5ab97f619a345a4fe21cc9103cbe1036dcd77f3b1ca73"
     },
     {
       "operation": "A",
@@ -161,8 +161,21 @@
     {
       "operation": "A",
       "path": "tools/visualgram/tests/VisualGramStateTests.swift",
-      "bytes": 9960,
-      "sha256": "04063b2a1cbc8d9995d13a13542b797630b0ff78f89794f6ae67f4f0809b5393"
+      "bytes": 14818,
+      "sha256": "4008cf230434b6ec95dc1ff8c67e5713aaff3f3605a2809873181473109a5fc7"
     }
-  ]
+  ],
+  "patch_sha256": "7e29ee8c6a417aa3b35890caf1310666b12b1aa47f336f51baaa6a7a30fe778f",
+  "previous_patch_sha256": "2ff16b1e671172100d351f86ebc3fe84623f8eb19d1821971dd8419da79e2148",
+  "fixed_paths": [
+    "submodules/SettingsUI/Sources/VisualGram/VisualGramState.swift",
+    "tools/visualgram/run-core-tests.sh",
+    "tools/visualgram/tests/VisualGramStateTests.swift"
+  ],
+  "previous_macos_check": {
+    "run_id": 52402678502,
+    "toolchain": "Xcode 27.1; iPhoneOS 27.1",
+    "result": "non-secret Swift portable test failed with a top-level invalid error before native build",
+    "sdk_typecheck": false
+  }
 }
