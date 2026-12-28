@@ -4753,10 +4753,10 @@ index 0000000000000000000000000000000000000000..15df4119c113f3cde7b7b6c830624d83
 +}
 diff --git a/submodules/SettingsUI/Sources/VisualGram/VisualGramState.swift b/submodules/SettingsUI/Sources/VisualGram/VisualGramState.swift
 new file mode 100644
-index 0000000000000000000000000000000000000000..e2d9837841aa1424e5742e8319cead39a92cce84
+index 0000000000..e261c83f83
 --- /dev/null
 +++ b/submodules/SettingsUI/Sources/VisualGram/VisualGramState.swift
-@@ -0,0 +1,244 @@
+@@ -0,0 +1,268 @@
 +import Foundation
 +
 +// This document is never consumed by Telegram account, gift, payment, or sharing code.
@@ -4906,14 +4906,20 @@ index 0000000000000000000000000000000000000000..e2d9837841aa1424e5742e8319cead39
 +    static func collectibleSlug(_ input: String) -> String? {
 +        let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
 +        guard trimmed.utf8.count <= 160 else { return nil }
++        // Recognize only the exact official ASCII link form. Foundation URLComponents
++        // can normalize escaped path/authority details differently across platforms.
++        // Never resolve URLs, decode escapes, or accept arbitrary domains here.
 +        let slug: String
-+        if trimmed.lowercased().hasPrefix("https://") {
-+            guard let parts = URLComponents(string: trimmed), parts.scheme?.lowercased() == "https",
-+                  parts.host?.lowercased() == "t.me", parts.port == nil, parts.user == nil, parts.password == nil,
-+                  parts.query == nil, parts.fragment == nil, parts.percentEncodedPath.hasPrefix("/nft/") else { return nil }
-+            slug = String(parts.percentEncodedPath.dropFirst(5))
-+        } else if trimmed.lowercased().hasPrefix("t.me/nft/") {
-+            slug = String(trimmed.dropFirst(9))
++        let bytes = Array(trimmed.utf8)
++        guard bytes.allSatisfy({ $0 < 128 }) else { return nil }
++        if Self.asciiPrefix(bytes, matches: "https://t.me") {
++            let suffix = trimmed.dropFirst("https://t.me".count)
++            guard suffix.hasPrefix("/nft/") else { return nil }
++            slug = String(suffix.dropFirst(5))
++        } else if Self.asciiPrefix(bytes, matches: "t.me") {
++            let suffix = trimmed.dropFirst("t.me".count)
++            guard suffix.hasPrefix("/nft/") else { return nil }
++            slug = String(suffix.dropFirst(5))
 +        } else {
 +            slug = trimmed
 +        }
@@ -4949,6 +4955,14 @@ index 0000000000000000000000000000000000000000..e2d9837841aa1424e5742e8319cead39
 +    private static func asciiLetter(_ value: UInt8) -> Bool {
 +        return 65 ... 90 ~= value || 97 ... 122 ~= value
 +    }
++
++    private static func asciiPrefix(_ bytes: [UInt8], matches expectedLowercase: String) -> Bool {
++        let prefix = Array(expectedLowercase.utf8)
++        guard bytes.count >= prefix.count else { return false }
++        return zip(bytes, prefix).allSatisfy { byte, lower in
++            (65 ... 90 ~= byte ? byte + 32 : byte) == lower
++        }
++    }
 +}
 +
 +struct VisualGramDiskStore {
@@ -4964,7 +4978,7 @@ index 0000000000000000000000000000000000000000..e2d9837841aa1424e5742e8319cead39
 +        let handle: FileHandle
 +        do {
 +            handle = try FileHandle(forReadingFrom: self.file)
-+        } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoSuchFileError {
++        } catch let error where Self.isMissingFileError(error) {
 +            return VisualGramDocument()
 +        }
 +        defer { try? handle.close() }
@@ -4996,9 +5010,19 @@ index 0000000000000000000000000000000000000000..e2d9837841aa1424e5742e8319cead39
 +    func reset() throws {
 +        do {
 +            try FileManager.default.removeItem(at: self.file)
-+        } catch let error as NSError where error.domain == NSCocoaErrorDomain && error.code == NSFileNoSuchFileError {
++        } catch let error where Self.isMissingFileError(error) {
 +            // Already reset.
 +        }
++    }
++
++    // Both Cocoa and FileHandle/POSIX can represent the same absent file.
++    // Never convert access-denied, malformed or other filesystem errors to empty state.
++    static func isMissingFileError(_ failure: Error) -> Bool {
++        let error = failure as NSError
++        if error.domain == NSCocoaErrorDomain {
++            return error.code == NSFileNoSuchFileError || error.code == NSFileReadNoSuchFileError
++        }
++        return error.domain == NSPOSIXErrorDomain && error.code == Int(POSIXErrorCode.ENOENT.rawValue)
 +    }
 +}
 diff --git a/submodules/SettingsUI/Sources/VisualGram/VisualGramStrings.swift b/submodules/SettingsUI/Sources/VisualGram/VisualGramStrings.swift
@@ -5650,10 +5674,10 @@ index 0000000000000000000000000000000000000000..158dd1c16d95d2750b0c8692de0f8ae4
 +    main()
 diff --git a/tools/visualgram/run-core-tests.sh b/tools/visualgram/run-core-tests.sh
 new file mode 100755
-index 0000000000000000000000000000000000000000..9b380e7ab2d334c1ffaaea6f042ea752760af6eb
+index 0000000000..2c5e4ce4e5
 --- /dev/null
 +++ b/tools/visualgram/run-core-tests.sh
-@@ -0,0 +1,16 @@
+@@ -0,0 +1,19 @@
 +#!/usr/bin/env bash
 +set -euo pipefail
 +here="$(cd "$(dirname "$0")" && pwd)"
@@ -5666,6 +5690,9 @@ index 0000000000000000000000000000000000000000..9b380e7ab2d334c1ffaaea6f042ea752
 +  "$sources/VisualGramState.swift" "$sources/VisualGramStrings.swift" \
 +  "$here/tests/VisualGramStateTests.swift" -o "$work/core-tests"
 +"$work/core-tests"
++"$work/core-tests" --process-write "$work/persistence"
++"$work/core-tests" --process-read "$work/persistence"
++"$work/core-tests" --process-reset "$work/persistence"
 +"$swiftc" -frontend -parse -module-cache-path "$work/cache" -warnings-as-errors \
 +  "$sources"/*.swift "$root/submodules/SettingsUI/Sources/VisualGramSettingsController.swift" \
 +  "$root"/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/{PeerInfoProfileItems,PeerInfoScreen,PeerInfoScreenSettingsActions,PeerInfoSettingsItems}.swift
@@ -5735,11 +5762,16 @@ index 0000000000000000000000000000000000000000..c7d99b4657e1ffd1339293ca192e17e6
 +    unittest.main()
 diff --git a/tools/visualgram/tests/VisualGramStateTests.swift b/tools/visualgram/tests/VisualGramStateTests.swift
 new file mode 100644
-index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f098f7aba4
+index 0000000000..164e0e06fb
 --- /dev/null
 +++ b/tools/visualgram/tests/VisualGramStateTests.swift
-@@ -0,0 +1,160 @@
+@@ -0,0 +1,253 @@
 +import Foundation
++#if canImport(Darwin)
++import Darwin
++#elseif canImport(Glibc)
++import Glibc
++#endif
 +
 +@main
 +struct VisualGramStateTests {
@@ -5748,6 +5780,17 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +    final class Counters {
 +        var cases = 0
 +        var failures = 0
++        var stage = "startup"
++    }
++
++    private static func stderr(_ message: String) {
++        // CI uses a pipe and stdout may be buffered. Report failures before exit.
++        FileHandle.standardError.write(Data((message + "\n").utf8))
++    }
++
++    private static func stage(_ name: String) {
++        counts.stage = name
++        stderr("VisualGram stage: " + name)
 +    }
 +
 +    static func expect(_ verdict: @autoclosure () throws -> Bool, _ caseName: String) {
@@ -5755,11 +5798,11 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        do {
 +            if try !verdict() {
 +                counts.failures += 1
-+                print("FAIL \(caseName)")
++                stderr("FAIL \(caseName)")
 +            }
 +        } catch {
 +            counts.failures += 1
-+            print("FAIL \(caseName): \(error)")
++            stderr("FAIL \(caseName): \(error)")
 +        }
 +    }
 +
@@ -5768,11 +5811,61 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        do {
 +            try operation()
 +            counts.failures += 1
-+            print("FAIL \(caseName): unexpectedly accepted")
++            stderr("FAIL \(caseName): unexpectedly accepted")
 +        } catch {}
 +    }
 +
-+    static func main() throws {
++    private static func separateProcess(mode: String, accountDir: String) throws {
++        let directory = URL(fileURLWithPath: accountDir, isDirectory: true)
++        let store = VisualGramDiskStore(accountDirectory: directory)
++        switch mode {
++        case "--process-write":
++            let gift = VisualGramGift(catalogKey: "catalog:9", serial: "56", model: "model:123", pinned: true)
++            var document = VisualGramDocument()
++            try document.put(gift)
++            document.appearance.name = "Окремий процес"
++            document.appearance.premium = true
++            document.appearance.giftStatusID = gift.id
++            _ = try store.write(document)
++            print("PASS separate process writes local profile")
++        case "--process-read":
++            let document = try store.read()
++            guard let gift = document.gifts.first,
++                  gift.catalogKey == "catalog:9", gift.serial == "56", gift.pinned,
++                  gift.model == "model:123", document.appearance.name == "Окремий процес",
++                  document.appearance.premium, document.appearance.giftStatusID == gift.id else {
++                throw VisualGramStateError.invalid
++            }
++            print("PASS separate process restores pin, artwork reference, identity preview, badge, and status")
++        case "--process-reset":
++            try store.reset()
++            guard try store.read() == VisualGramDocument() else { throw VisualGramStateError.invalid }
++            print("PASS separate process resets preview only")
++        default:
++            throw VisualGramStateError.invalid
++        }
++    }
++
++    static func main() {
++        do {
++            try run()
++        } catch {
++            stderr("FAIL stage \(counts.stage): \(error)")
++            exit(EXIT_FAILURE)
++        }
++        if counts.failures > 0 {
++            stderr("VisualGram Swift core: \(counts.cases - counts.failures)/\(counts.cases) checks passed")
++            exit(EXIT_FAILURE)
++        }
++    }
++
++    private static func run() throws {
++        if CommandLine.arguments.count == 3 {
++            stage("separate process " + CommandLine.arguments[1])
++            try self.separateProcess(mode: CommandLine.arguments[1], accountDir: CommandLine.arguments[2])
++            return
++        }
++        stage("decimal and serial grammar")
 +        for (entry, result) in [
 +            ("", ""), (" 00027 ", "27"), ("0000", "0"), ("01,120000001", "1.120000001"), ("8.5", "8.5")
 +        ] {
@@ -5784,7 +5877,8 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        expect(VisualGramInput.decimal("1.1", integerDigits: 15, fractionalDigits: 0) == nil, "Stars integral")
 +        expect(VisualGramInput.decimal("18446744073709551615", integerDigits: 20, fractionalDigits: 0) == "18446744073709551615", "large serial")
 +        expect(VisualGramInput.decimal("999999999999999999999", integerDigits: 20, fractionalDigits: 0) == nil, "serial length bound")
-+        for candidate in ["PlushPepe-123", "t.me/nft/PlushPepe-123", "https://t.me/nft/PlushPepe-123", "https://T.ME/nft/PlushPepe-123"] {
++        stage("strict official collectible link grammar")
++        for candidate in ["PlushPepe-123", "t.me/nft/PlushPepe-123", "https://t.me/nft/PlushPepe-123", "https://T.ME/nft/PlushPepe-123", "HTTPS://T.Me/nft/PlushPepe-123", "T.ME/nft/PlushPepe-123"] {
 +            expect(VisualGramInput.collectibleSlug(candidate) == "PlushPepe-123", "official slug: \(candidate)")
 +        }
 +        for candidate in [
@@ -5792,10 +5886,18 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +            "https://t.me:443/nft/PlushPepe-123", "https://u@t.me/nft/PlushPepe-123", "https://t.me/nft/PlushPepe-123?ref=x",
 +            "https://t.me/nft/PlushPepe-123#f", "https://t.me/nft/%50lushPepe-123", "https://t.me/nft/PlushPepe-123/",
 +            "t.me/nft/../PlushPepe-123", "PlushPepe-012a", "1-2", "-12", "PlushPepe-", "PlushPepe 123", "PlushPepe-🤫",
-+            "PlushPepe-123\u{202e}", "https://t.me/nft/PlushPepe-123\nextra"
++            "PlushPepe-123\u{202e}", "https://t.me/nft/PlushPepe-123\nextra",
++            "https://%74.me/nft/PlushPepe-123", "https://t.me./nft/PlushPepe-123",
++            "https://t.me/nft/PlushPepe-%31", "t.me/nft/%50lushPepe-123",
++            "https://t.me/NFT/PlushPepe-123", "https://t.me/nft/PlushPepe-123%0a",
++            "https://t.me/nft/PlushPepe-123?","https://t.me/nft/PlushPepe-123#",
++            "https://t.me\u{0301}/nft/PlushPepe-123",
++            "https://t.me\u{200d}/nft/PlushPepe-123",
++            "https://t.me\\/nft/PlushPepe-123"
 +        ] {
 +            expect(VisualGramInput.collectibleSlug(candidate) == nil, "reject foreign or invalid slug: \(candidate)")
 +        }
++        stage("safe display text and opaque identifiers")
 +        expect(VisualGramInput.displayText(" A\u{202e}B\n🌊 ", maximum: 64) == "AB🌊", "sanitize control and bidi")
 +        expect(VisualGramInput.displayText("🧑\u{200d}💻", maximum: 1) == "🧑\u{200d}💻", "preserve emoji ZWJ")
 +        expect(VisualGramInput.displayText("Андрій🎉", maximum: 3) == "Анд", "grapheme bound")
@@ -5812,6 +5914,20 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        expect(VisualGramInput.emojiDocumentID("1.0") == nil, "emoji ID integer")
 +
 +
++        stage("Darwin and POSIX true missing file classification")
++        for code in [NSFileNoSuchFileError, NSFileReadNoSuchFileError] {
++            expect(VisualGramDiskStore.isMissingFileError(NSError(domain: NSCocoaErrorDomain, code: code)), "Cocoa true no such file: \(code)")
++        }
++        expect(VisualGramDiskStore.isMissingFileError(NSError(domain: NSPOSIXErrorDomain, code: Int(POSIXErrorCode.ENOENT.rawValue))), "POSIX true no such file")
++        for code in [NSFileReadNoPermissionError, NSFileWriteNoPermissionError, NSFileReadCorruptFileError] {
++            expect(!VisualGramDiskStore.isMissingFileError(NSError(domain: NSCocoaErrorDomain, code: code)), "Cocoa failure is not empty state: \(code)")
++        }
++        for code in [POSIXErrorCode.EACCES, .EPERM, .EIO, .ENOTDIR] {
++            expect(!VisualGramDiskStore.isMissingFileError(NSError(domain: NSPOSIXErrorDomain, code: Int(code.rawValue))), "POSIX failure is not empty state: \(code)")
++        }
++        expect(!VisualGramDiskStore.isMissingFileError(NSError(domain: "OtherDomain", code: NSFileReadNoSuchFileError)), "foreign error domain not treated as missing")
++
++        stage("initial account-scoped store and reset")
 +        // Distinct per-account directories deliberately use different test profiles.
 +        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("visualgram-core-test-\(UUID())", isDirectory: true)
 +        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: false)
@@ -5823,6 +5939,7 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        expect(try storeA.read() == VisualGramDocument(), "first launch empty")
 +        try storeA.reset()
 +        expect(try storeA.read() == VisualGramDocument(), "reset missing document")
++        stage("validated write, round-trip, and account isolation")
 +        let first = VisualGramGift(catalogKey: "catalog:123", serial: "0005")
 +        let second = VisualGramGift(
 +            catalogKey: "collectible:PlushPepe-123", serial: "999", model: "model:11", backdrop: "backdrop:9", symbol: "symbol:13", pinned: true
@@ -5848,6 +5965,7 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        expect(try storeB.read() == VisualGramDocument(), "account B not contaminated")
 +        let raw = try String(contentsOf: accountA.appendingPathComponent("VisualGram/preview-v1.json"), encoding: .utf8)
 +        expect(!["phone", "peerId", "token", "certificate", "session", "owned"].contains(where: { raw.contains($0) }), "no account or ownership fields")
++        stage("update, remove, and fail-closed storage")
 +        let updated = try {
 +            var updated = persisted
 +            var amended = second
@@ -5876,6 +5994,7 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        bad.appearance.emojiDocumentID = -1
 +        rejects("invalid custom emoji ID fail closed") { _ = try storeA.write(bad) }
 +        expect(try storeA.read() == removed, "failed write preserves durable record")
++        stage("bounds and corrupt file recovery")
 +        var full = VisualGramDocument()
 +        for _ in 0 ..< VisualGramDocument.maximumGifts {
 +            try full.put(VisualGramGift(catalogKey: "catalog:123"))
@@ -5890,12 +6009,13 @@ index 0000000000000000000000000000000000000000..8c06899779646f7d83cc77c10435a7f0
 +        expect(try storeA.read() == VisualGramDocument(), "explicit reset recovers malformed store")
 +        expect(!FileManager.default.fileExists(atPath: original.path), "reset removes preview file")
 +
++        stage("localized preview disclosures")
 +        for key in VisualGramText.allCases {
 +            expect(!key.localized(uk: false).isEmpty && !key.localized(uk: true).isEmpty, "localized \(key)")
 +        }
 +        expect(VisualGramText.balanceWarning.localized(uk: false).contains("cannot be spent"), "English safety disclosure")
 +        expect(VisualGramText.balanceWarning.localized(uk: true).contains("не можна платити"), "Ukrainian safety disclosure")
 +        print("VisualGram Swift core: \(counts.cases - counts.failures)/\(counts.cases) checks passed")
-+        if counts.failures > 0 { throw VisualGramStateError.invalid }
++        // main exits normally with status 1 after any named assertion failures.
 +    }
 +}
