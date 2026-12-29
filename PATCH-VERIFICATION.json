@@ -1,7 +1,7 @@
 {
   "upstream": "4334a025cfdfcbf10ed5d98d5f07914797e7c19f",
   "method": "fresh exact upstream bytes for all patch targets, git apply --check and git apply --binary, full filename/byte validation",
-  "verified_target_count": 27,
+  "verified_target_count": 28,
   "tested_with_genuine_full_ios_build": false,
   "files": [
     {
@@ -59,8 +59,14 @@
     {
       "operation": "M",
       "path": "build-system/Make/Make.py",
-      "bytes": 66011,
-      "sha256": "55adee3bda39f603928534532c0564d3624efcfe0e0192e1d41c049f1e509a4f"
+      "bytes": 66745,
+      "sha256": "c64ace054bcda11ab5c725941173f5df09d628a74c42c300d678f9cc3449cf4f"
+    },
+    {
+      "operation": "A",
+      "path": "build-system/Make/VisualGramPackaging.py",
+      "bytes": 3452,
+      "sha256": "cee3d462d22e3739995349bd91d67fb2d17bc9e444497fe442454bde169e3961"
     },
     {
       "operation": "M",
@@ -155,8 +161,8 @@
     {
       "operation": "A",
       "path": "tools/visualgram/test_build.py",
-      "bytes": 2694,
-      "sha256": "41b6973d87efb07b5fcd47d020c47c788b68e428567edb4b47085d4cca6e3eea"
+      "bytes": 4545,
+      "sha256": "7d7dda66b4c279cd675e0b0a5c399b63c984e4f1c8021ecd1efdcb2d22e8ae8e"
     },
     {
       "operation": "A",
@@ -165,17 +171,17 @@
       "sha256": "4008cf230434b6ec95dc1ff8c67e5713aaff3f3605a2809873181473109a5fc7"
     }
   ],
-  "patch_sha256": "7e29ee8c6a417aa3b35890caf1310666b12b1aa47f336f51baaa6a7a30fe778f",
-  "previous_patch_sha256": "2ff16b1e671172100d351f86ebc3fe84623f8eb19d1821971dd8419da79e2148",
+  "patch_sha256": "92019bf113051de6cc1de59d7130bcfe96e26932fd12561068fc10ef482b0b4d",
+  "previous_patch_sha256": "7e29ee8c6a417aa3b35890caf1310666b12b1aa47f336f51baaa6a7a30fe778f",
   "fixed_paths": [
-    "submodules/SettingsUI/Sources/VisualGram/VisualGramState.swift",
-    "tools/visualgram/run-core-tests.sh",
-    "tools/visualgram/tests/VisualGramStateTests.swift"
+    "build-system/Make/Make.py",
+    "build-system/Make/VisualGramPackaging.py",
+    "tools/visualgram/test_build.py"
   ],
   "previous_macos_check": {
-    "run_id": 52402678502,
+    "run_id": 52448026649,
     "toolchain": "Xcode 27.1; iPhoneOS 27.1",
-    "result": "non-secret Swift portable test failed with a top-level invalid error before native build",
+    "result": "source checks passed; native analysis stopped before compilation because ios_application required an embedded provisioning profile",
     "sdk_typecheck": false
   }
 }
