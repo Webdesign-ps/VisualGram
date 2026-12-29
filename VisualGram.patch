@@ -5449,6 +5449,143 @@ index 0000000000000000000000000000000000000000..06de7dd0289fd36b4e78bfb8941469f7
 +        transition.updateFrame(view: self.host.view, frame: CGRect(x: 0.0, y: top, width: layout.size.width, height: max(0.0, layout.size.height - top)))
 +    }
 +}
+diff --git a/submodules/TelegramUI/Components/DustEffect/BUILD b/submodules/TelegramUI/Components/DustEffect/BUILD
+index 5444d4eeb1..5c5d30f0b2 100644
+--- a/submodules/TelegramUI/Components/DustEffect/BUILD
++++ b/submodules/TelegramUI/Components/DustEffect/BUILD
+@@ -13,6 +13,7 @@ filegroup(
+     name = "DustEffectMetalSources",
+     srcs = glob([
+         "Metal/**/*.metal",
++        "Metal/**/*.h",
+     ]),
+     visibility = ["//visibility:public"],
+ )
+diff --git a/submodules/TelegramUI/Components/DustEffect/Metal/DustEffectShaders.metal b/submodules/TelegramUI/Components/DustEffect/Metal/DustEffectShaders.metal
+index 55b35f794d..d958d61b41 100644
+--- a/submodules/TelegramUI/Components/DustEffect/Metal/DustEffectShaders.metal
++++ b/submodules/TelegramUI/Components/DustEffect/Metal/DustEffectShaders.metal
+@@ -1,6 +1,6 @@
+ #include <metal_stdlib>
+ 
+-#include "loki_header.metal"
++#include "loki_header.h"
+ 
+ using namespace metal;
+ 
+diff --git a/submodules/TelegramUI/Components/DustEffect/Metal/loki.metal b/submodules/TelegramUI/Components/DustEffect/Metal/loki.metal
+index 45241612c1..fbf61f57e6 100755
+--- a/submodules/TelegramUI/Components/DustEffect/Metal/loki.metal
++++ b/submodules/TelegramUI/Components/DustEffect/Metal/loki.metal
+@@ -1,5 +1,5 @@
+ #include <metal_stdlib>
+-#include "loki_header.metal"
++#include "loki_header.h"
+ 
+ unsigned Loki::TausStep(const unsigned z, const int s1, const int s2, const int s3, const unsigned M)
+ {
+diff --git a/submodules/TelegramUI/Components/DustEffect/Metal/loki_header.h b/submodules/TelegramUI/Components/DustEffect/Metal/loki_header.h
+new file mode 100755
+index 0000000000..49c358ad77
+--- /dev/null
++++ b/submodules/TelegramUI/Components/DustEffect/Metal/loki_header.h
+@@ -0,0 +1,45 @@
++/*
++ * Loki Random Number Generator
++ * Copyright (c) 2017 Youssef Victor All rights reserved.
++ *
++ *      Function                        Result
++ *      ------------------------------------------------------------------
++ *
++ *      TausStep                        Combined Tausworthe Generator or
++ *                                      Linear Feedback Shift Register (LFSR)
++ *                                      random number generator. This is a
++ *                                      helper method for rng, which uses
++ *                                      a hybrid approach combining LFSR with
++ *                                      a Linear Congruential Generator (LCG)
++ *                                      in order to produce random numbers with
++ *                                      periods of well over 2^121
++ *
++ *      rand                            A pseudo-random number based on the
++ *                                      method outlined in "Efficient
++ *                                      pseudo-random number generation
++ *                                      for monte-carlo simulations using
++ *                                      graphic processors" by Siddhant
++ *                                      Mohanty et al 2012.
++ *
++ */
++
++#include <metal_stdlib>
++using namespace metal;
++
++#ifndef LOKI
++#define LOKI
++
++
++class Loki {
++private:
++    thread float seed;
++    unsigned TausStep(const unsigned z, const int s1, const int s2, const int s3, const unsigned M);
++
++public:
++    thread Loki(const unsigned seed1, const unsigned seed2 = 1, const unsigned seed3 = 1);
++
++    thread float rand();
++};
++
++#endif
++
+diff --git a/submodules/TelegramUI/Components/DustEffect/Metal/loki_header.metal b/submodules/TelegramUI/Components/DustEffect/Metal/loki_header.metal
+deleted file mode 100755
+index 49c358ad77..0000000000
+--- a/submodules/TelegramUI/Components/DustEffect/Metal/loki_header.metal
++++ /dev/null
+@@ -1,45 +0,0 @@
+-/*
+- * Loki Random Number Generator
+- * Copyright (c) 2017 Youssef Victor All rights reserved.
+- *
+- *      Function                        Result
+- *      ------------------------------------------------------------------
+- *
+- *      TausStep                        Combined Tausworthe Generator or
+- *                                      Linear Feedback Shift Register (LFSR)
+- *                                      random number generator. This is a
+- *                                      helper method for rng, which uses
+- *                                      a hybrid approach combining LFSR with
+- *                                      a Linear Congruential Generator (LCG)
+- *                                      in order to produce random numbers with
+- *                                      periods of well over 2^121
+- *
+- *      rand                            A pseudo-random number based on the
+- *                                      method outlined in "Efficient
+- *                                      pseudo-random number generation
+- *                                      for monte-carlo simulations using
+- *                                      graphic processors" by Siddhant
+- *                                      Mohanty et al 2012.
+- *
+- */
+-
+-#include <metal_stdlib>
+-using namespace metal;
+-
+-#ifndef LOKI
+-#define LOKI
+-
+-
+-class Loki {
+-private:
+-    thread float seed;
+-    unsigned TausStep(const unsigned z, const int s1, const int s2, const int s3, const unsigned M);
+-
+-public:
+-    thread Loki(const unsigned seed1, const unsigned seed2 = 1, const unsigned seed3 = 1);
+-
+-    thread float rand();
+-};
+-
+-#endif
+-
 diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift
 index 7dcf0dc078351fe5d565bbcfeb611a12b2f7aead..fa877e593ede5438091804dd1e180656cb4d8a1a 100644
 --- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift
@@ -5554,6 +5691,48 @@ index 6444271d57e366de89bc3974befc5873eccec2cc..9a2f9c96d779200f5c9a008647ab853b
              } else {
                  return []
              }
+diff --git a/third-party/dav1d/build-dav1d-bazel.sh b/third-party/dav1d/build-dav1d-bazel.sh
+index 7bdb31cb5a..23ce024b8d 100644
+--- a/third-party/dav1d/build-dav1d-bazel.sh
++++ b/third-party/dav1d/build-dav1d-bazel.sh
+@@ -10,7 +10,36 @@ MESON_OPTIONS="--buildtype=release --default-library=static -Denable_tools=false
+ CROSSFILE=""
+ 
+ if [ "$ARCH" = "arm64" ]; then
+-    CROSSFILE="../package/crossfiles/arm64-iPhoneOS.meson"
++    # The pinned upstream crossfile assumes Xcode.app. Hosted builders can
++    # select a versioned Xcode path; derive the device SDK from xcrun instead.
++    # Only patch the disposable copy produced by the dav1d genrule.
++    SOURCE_CROSSFILE="$BUILD_DIR/dav1d/package/crossfiles/arm64-iPhoneOS.meson"
++    TARGET_CROSSFILE="$BUILD_DIR/dav1d/package/crossfiles/arm64-iPhoneOS-custom.meson"
++    custom_xcode_path="$(xcode-select -p)"
++    selected_sdk_path="$(xcrun --sdk iphoneos --show-sdk-path)"
++    python3 - "$SOURCE_CROSSFILE" "$TARGET_CROSSFILE" "$custom_xcode_path" "$selected_sdk_path" <<'PY'
++from pathlib import Path
++import re
++import sys
++
++source, target = map(Path, sys.argv[1:3])
++developer, sdk = sys.argv[3:5]
++root = str(Path(developer) / "Platforms/iPhoneOS.platform/Developer")
++if not Path(root).is_dir() or not Path(sdk).is_dir():
++    raise SystemExit("Selected iPhoneOS platform or SDK is unavailable")
++if any(c in value for value in (root, sdk) for c in ("'", "\\", "\r", "\n")):
++    raise SystemExit("Unexpected character in selected Xcode path")
++old_root = "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer"
++old_sdk = old_root + "/SDKs/iPhoneOS.sdk"
++original = source.read_text(encoding="utf-8")
++# Four compiler declarations and one platform root in the exact pinned file.
++if original.count(old_sdk) != 4 or original.count(old_root) != 5:
++    raise SystemExit("Unexpected pinned dav1d device crossfile; review SDK paths")
++replacements = {old_sdk: sdk, old_root: root}
++pattern = re.compile("|".join(re.escape(value) for value in (old_sdk, old_root)))
++target.write_text(pattern.sub(lambda match: replacements[match.group(0)], original), encoding="utf-8")
++PY
++    CROSSFILE="../package/crossfiles/arm64-iPhoneOS-custom.meson"
+ elif [ "$ARCH" = "sim_arm64" ]; then
+     rm -f "arm64-iPhoneSimulator-custom.meson"
+     TARGET_CROSSFILE="$BUILD_DIR/dav1d/package/crossfiles/arm64-iPhoneSimulator-custom.meson"
 diff --git a/tools/visualgram/INSTALL-UK.md b/tools/visualgram/INSTALL-UK.md
 new file mode 100644
 index 0000000000000000000000000000000000000000..49b94beeb3ded377ebbb69d359978095c8ec8700
@@ -5623,10 +5802,10 @@ index 0000000000000000000000000000000000000000..49b94beeb3ded377ebbb69d359978095
 +Зберігай оригінальні ліцензії та notices upstream і залежностей. При розповсюдженні бінарника додай відповідний вихідний код і конфігурацію збірки без секретів, як вимагають застосовні ліцензії. Штатний логотип Telegram не використовується для VisualGram. Референсний IPA не є складовою збірки.
 diff --git a/tools/visualgram/build.py b/tools/visualgram/build.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..158dd1c16d95d2750b0c8692de0f8ae460d77de1
+index 0000000000..1697e7569e
 --- /dev/null
 +++ b/tools/visualgram/build.py
-@@ -0,0 +1,246 @@
+@@ -0,0 +1,257 @@
 +#!/usr/bin/env python3
 +"""Reproducible VisualGram build; no Apple account or Telegram session is acquired here."""
 +from __future__ import annotations
@@ -5644,6 +5823,7 @@ index 0000000000000000000000000000000000000000..158dd1c16d95d2750b0c8692de0f8ae4
 +import subprocess
 +import sys
 +import tempfile
++import native_preflight
 +
 +UPSTREAM = "4334a025cfdfcbf10ed5d98d5f07914797e7c19f"
 +ROOT = Path(__file__).resolve().parents[2]
@@ -5810,6 +5990,12 @@ index 0000000000000000000000000000000000000000..158dd1c16d95d2750b0c8692de0f8ae4
 +    pin, host = preflight()
 +    if args.mode == "preflight":
 +        print(json.dumps({"upstream": UPSTREAM, "versions": pin, "runner": host}, indent=2))
++        try:
++            native_preflight.native_preflight(ROOT)
++        except (TimeoutError, subprocess.TimeoutExpired):
++            raise SystemExit("Native SDK resource preflight reached its bounded time limit.")
++        except ValueError as error:
++            raise SystemExit(f"Native SDK resource preflight: {error}")
 +        return
 +    require(1 <= args.build_number <= 2_147_483_647, "Invalid build number.")
 +    config = load_inputs(args.mode, dict(os.environ))
@@ -5831,6 +6017,10 @@ index 0000000000000000000000000000000000000000..158dd1c16d95d2750b0c8692de0f8ae4
 +            build_args += ["--codesigningInformationPath", str(args.codesigning_info.resolve())]
 +        else:
 +            build_args += ["--xcodeManagedCodesigning", "--visualGramLocalPackaging"]
++            if args.mode == "sideload":
++                # Collect independent compiler failures in the same confidential
++                # native run rather than stopping at the first failing target.
++                build_args += ["--continueOnError"]
 +        command(*build_args)
 +        output.mkdir(parents=True)
 +        receipt = {"upstream": UPSTREAM, "projectGitRevision": query("git", "rev-parse", "HEAD"), "bundleIDBeforeSigning": config["bundle_id"],
@@ -5873,6 +6063,562 @@ index 0000000000000000000000000000000000000000..158dd1c16d95d2750b0c8692de0f8ae4
 +
 +if __name__ == "__main__":
 +    main()
+diff --git a/tools/visualgram/metal_input_audit.py b/tools/visualgram/metal_input_audit.py
+new file mode 100644
+index 0000000000..d0a11f3b5e
+--- /dev/null
++++ b/tools/visualgram/metal_input_audit.py
+@@ -0,0 +1,219 @@
++"""Audit local Metal include closure against the pinned Bazel resource action.
++
++This checks declared files, not Apple's compiler or GPU execution. Every resource
++shader is audited in its actual owning BUILD package. The separate optional,
++inactive FFmpeg libavfilter shader is checked against its own build configuration.
++"""
++from __future__ import annotations
++
++import ast
++from collections import Counter
++from fnmatch import fnmatchcase
++import hashlib
++import json
++from pathlib import Path, PurePosixPath
++import re
++import subprocess
++
++
++RULES = {
++    "resource_actions/metals.bzl": "5648c27ff9d2356eceace7488b3e5a6f3e35d6062a761daddf85b55855d06ac4",
++    "resources.bzl": "28f728795fe959f1436fe6847c28e36a77a9159c8169a4fff0d6bdbf6f6ae0e4",
++}
++FFMPEG = Path("submodules/ffmpeg/Sources/FFMpeg/ffmpeg-8.1.2/libavfilter/metal/vf_yadif_videotoolbox.metal")
++SDK_HEADERS = {"metal_stdlib", "metal_integer", "metal_texture"}
++
++
++def owning_package(path: Path, root: Path) -> Path:
++    for directory in (path.parent, *path.parent.parents):
++        if directory == root.parent:
++            break
++        if any((directory / name).is_file() for name in ("BUILD.bazel", "BUILD")):
++            return directory
++    raise ValueError(f"No Bazel package owns {path.relative_to(root)}")
++
++
++def glob_matches(path: str, pattern: str) -> bool:
++    """Bazel ** matches zero or more whole path components (unlike fnmatch)."""
++    segments = path.split("/")
++    patterns = pattern.split("/")
++
++    def matches(i, j):
++        if j == len(patterns):
++            return i == len(segments)
++        if patterns[j] == "**":
++            return matches(i, j + 1) or (i < len(segments) and matches(i + 1, j))
++        return i < len(segments) and fnmatchcase(segments[i], patterns[j]) and matches(i + 1, j + 1)
++
++    return matches(0, 0)
++
++
++def keywords(call: ast.Call):
++    return {kw.arg: kw.value for kw in call.keywords if kw.arg}
++
++
++def resource_bundles(package: Path, root: Path) -> dict[str, set[Path]]:
++    """Resolve each local apple_resource_bundle's filegroups and literal globs."""
++    build_file = next(package / n for n in ("BUILD.bazel", "BUILD") if (package / n).is_file())
++    tree = ast.parse(build_file.read_text(), filename=str(build_file))
++    variables = {}
++    groups = {}
++    bundles = {}
++    for node in tree.body:
++        if isinstance(node, ast.Assign):
++            for target in node.targets:
++                if isinstance(target, ast.Name):
++                    variables[target.id] = node.value
++        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name):
++            call = node.value
++            kw = keywords(call)
++            if not isinstance(kw.get("name"), ast.Constant):
++                continue
++            if call.func.id == "filegroup":
++                groups[kw["name"].value] = kw.get("srcs")
++            elif call.func.id == "apple_resource_bundle":
++                bundles[kw["name"].value] = kw.get("resources")
++
++    files = {
++        file.relative_to(package).as_posix(): file
++        for file in package.rglob("*")
++        if file.is_file() and file.suffix in (".metal", ".h") and owning_package(file, root) == package
++    }
++
++    def resolve(expr, visited=frozenset()):
++        if expr is None:
++            return set()
++        if isinstance(expr, (ast.List, ast.Tuple)):
++            return set().union(*(resolve(e, visited) for e in expr.elts))
++        if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
++            return resolve(expr.left, visited) | resolve(expr.right, visited)
++        if isinstance(expr, ast.Name):
++            if expr.id in visited or expr.id not in variables:
++                raise ValueError(f"Unresolved resource variable {expr.id} in {build_file}")
++            return resolve(variables[expr.id], visited | {expr.id})
++        if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
++            name = expr.value
++            if name.startswith(":") and name[1:] in groups:
++                if name in visited:
++                    raise ValueError(f"Circular resource filegroup {name} in {build_file}")
++                return resolve(groups[name[1:]], visited | {name})
++            return {files[name.lstrip(":")]} if name.lstrip(":") in files else set()
++        if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id == "glob":
++            kw = keywords(expr)
++            patterns = ast.literal_eval(expr.args[0] if expr.args else kw["include"])
++            excludes = ast.literal_eval(kw["exclude"]) if "exclude" in kw else []
++            return {file for name, file in files.items()
++                    if any(glob_matches(name, pat) for pat in patterns)
++                    and not any(glob_matches(name, pat) for pat in excludes)}
++        raise ValueError(f"Review nonliteral resource declaration in {build_file}: {ast.dump(expr)}")
++
++    return {name: resolve(expr) for name, expr in bundles.items()}
++
++
++def local_header_edges(shader: Path, declared: set[Path]) -> tuple[set[tuple[Path, Path]], set[tuple[Path, str]]]:
++    """Mirror MetalCompile's input policy and recursively check every include."""
++    local = set()
++    sdk = set()
++    visited = set()
++
++    def walk(source):
++        if source in visited:
++            return
++        visited.add(source)
++        code = re.sub(r"/\*.*?\*/", "", source.read_text(), flags=re.S)
++        for line in code.splitlines():
++            directive = re.match(r"^\s*#\s*(?:include|import)\s+(.*?)\s*(?://.*)?$", line)
++            if not directive:
++                continue
++            token = directive.group(1)
++            if token.startswith("<") and token.endswith(">"):
++                header = token[1:-1]
++                if header not in SDK_HEADERS:
++                    raise ValueError(f"Review unknown SDK include {header!r} in {source}")
++                sdk.add((source, header))
++                continue
++            if not (token.startswith('"') and token.endswith('"')):
++                raise ValueError(f"Review dynamic include {token!r} in {source}")
++            name = token[1:-1]
++            rel = PurePosixPath(name)
++            if rel.is_absolute() or ".." in rel.parts or not name:
++                raise ValueError(f"Unsafe/nonlocal Metal include {name!r} in {source}")
++            header = source.parent.joinpath(*rel.parts)
++            if header.suffix != ".h":
++                raise ValueError(f"Metal include must be a declared .h, not a source: {source} -> {header}")
++            if header not in declared or not header.is_file() or header.is_symlink():
++                raise ValueError(f"Missing declared sandbox header: {source} -> {header}")
++            local.add((source, header))
++            walk(header)
++
++    walk(shader)
++    return local, sdk
++
++
++def audit(root: Path) -> dict:
++    root = root.resolve()
++    rules = root / "build-system/bazel-rules/rules_apple/apple/internal"
++    for relative, expected in RULES.items():
++        if hashlib.sha256((rules / relative).read_bytes()).hexdigest() != expected:
++            raise ValueError(f"Pinned Metal action policy changed: {relative}; re-audit include handling.")
++    # Only root-owned application files participate in these checked bundles.
++    # Gitlinks are separate pinned third-party trees; their own source layouts,
++    # examples and tests are not app Metal resources just because they exist.
++    # Include untracked paths so the exact upstream patch can be tested before commit.
++    raw_paths = subprocess.check_output([
++        "git", "-C", str(root), "ls-files", "-z", "--cached", "--others",
++        "--exclude-standard", "--", "Telegram", "submodules", "third-party",
++    ]).decode().split("\0")
++    files = sorted({root / relative for relative in raw_paths
++                    if relative.endswith(".metal") and (root / relative).is_file()})
++    packages = {}
++    local = set()
++    sdk = set()
++    bundled = []
++    skipped = []
++    for shader in files:
++        if shader == root / FFMPEG:
++            ffmpeg_config = (root / "submodules/ffmpeg/Sources/FFMpeg/build-ffmpeg-bazel.sh").read_text()
++            if ("--disable-all --disable-everything" not in ffmpeg_config
++                    or re.search(r"--enable-(?:all|avfilter|filters?)(?:\s|=|$)", ffmpeg_config)
++                    or 'LIB_NAMES="libavcodec libavformat libavutil libswresample"' not in ffmpeg_config):
++                raise ValueError("FFmpeg filter configuration changed; re-audit its Metal shader.")
++            _, include_sdk = local_header_edges(shader, set())
++            sdk |= include_sdk
++            skipped.append(str(FFMPEG))
++            continue
++        package = owning_package(shader, root)
++        if package not in packages:
++            packages[package] = resource_bundles(package, root)
++        owners = [(name, inputs) for name, inputs in packages[package].items() if shader in inputs]
++        if len(owners) != 1:
++            raise ValueError(f"Expected one Metal resource bundle for {shader.relative_to(root)}; got {[n for n,_ in owners]}")
++        name, inputs = owners[0]
++        basenames = Counter(path.stem for path in inputs if path.suffix == ".metal")
++        if any(count > 1 for count in basenames.values()):
++            raise ValueError(f"Duplicate Metal .air basename in {package}:{name}: {basenames}")
++        headers = {path for path in inputs if path.suffix == ".h"}
++        include_local, include_sdk = local_header_edges(shader, headers)
++        local |= include_local
++        sdk |= include_sdk
++        bundled.append(str(shader.relative_to(root)))
++
++    def relative(path):
++        return str(path.relative_to(root))
++
++    return {
++        "source_files": len(files),
++        "declared_resource_shader_files": len(bundled),
++        "declared_resource_bundles": sum(bool(any(p.suffix == ".metal" for p in inputs))
++                                        for bundles in packages.values() for inputs in bundles.values()),
++        "resource_shaders": bundled,
++        "inactive_ffmpeg_sources": skipped,
++        "local_headers": sorted({relative(target) for _, target in local}),
++        "local_include_edges": sorted([relative(source), relative(target)] for source, target in local),
++        "sdk_include_edges": len(sdk),
++        "native_apple_compiler_executed": False,
++    }
++
++
++if __name__ == "__main__":
++    print(json.dumps(audit(Path(__file__).resolve().parents[2]), indent=2))
+diff --git a/tools/visualgram/native_preflight.py b/tools/visualgram/native_preflight.py
+new file mode 100644
+index 0000000000..4e1fb573d6
+--- /dev/null
++++ b/tools/visualgram/native_preflight.py
+@@ -0,0 +1,238 @@
++"""Bounded, non-secret Apple SDK probe for the app's Metal resource groups.
++
++This is a source/resource preflight, not a substitute for the native Bazel
++Swift/C/Rust link, Apple signing, or on-device verification. It never uses app
++API credentials. Only a bounded status summary leaves the probe.
++"""
++from __future__ import annotations
++
++from dataclasses import dataclass
++from pathlib import Path
++import json
++import os
++import re
++import shutil
++import subprocess
++import tempfile
++import time
++import xml.etree.ElementTree as ET
++import metal_input_audit
++
++
++TOOLS = ("metal", "metallib", "swiftc", "clang", "ibtool", "actool", "lipo", "vtool", "ld")
++PROBE_SECONDS = 240
++
++
++@dataclass(frozen=True)
++class ShaderGroup:
++    package: Path
++    name: str
++    shaders: tuple[Path, ...]
++    headers: tuple[Path, ...]
++
++
++def exact_file(path: Path) -> bool:
++    """Reject wrong-case names on the default case-insensitive macOS volume."""
++    return path.is_file() and path.name in {entry.name for entry in path.parent.iterdir()}
++
++
++def exact_asset_path(path: Path) -> bool:
++    # Some Watch asset inventories reference nested image-set directories.
++    return path.exists() and path.name in {entry.name for entry in path.parent.iterdir()}
++
++
++def tracked_resource_paths(root: Path, *patterns: str) -> set[Path]:
++    data = subprocess.check_output(
++        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard",
++         "--", *patterns], cwd=root)
++    return {root / os.fsdecode(item) for item in data.split(b"\0") if item}
++
++
++def static_resource_counts(root: Path) -> tuple[int, int, int]:
++    """Check root-owned asset and Interface Builder source references."""
++    files = tracked_resource_paths(root, "*.json", "*.xib", "*.storyboard")
++    asset_jsons = 0
++    file_references = 0
++    ib_templates = 0
++    for path in sorted(files):
++        if not path.is_file():
++            continue
++        if path.suffix in {".xib", ".storyboard"}:
++            try:
++                ET.parse(path)
++            except ET.ParseError:
++                raise ValueError("Malformed Interface Builder XML: " + str(path.relative_to(root)))
++            ib_templates += 1
++            continue
++        if path.name != "Contents.json" or not any(
++                item.endswith((".xcassets", ".xcstickers", ".icon")) for item in path.parts):
++            continue
++        asset_jsons += 1
++
++        def walk(value):
++            nonlocal file_references
++            if isinstance(value, dict):
++                name = value.get("filename")
++                if isinstance(name, str):
++                    relative = Path(name)
++                    target = path.parent / relative
++                    if relative.is_absolute() or ".." in relative.parts or not exact_asset_path(target):
++                        raise ValueError("Missing/unsafe asset filename in " + str(path.relative_to(root)))
++                    file_references += 1
++                for child in value.values():
++                    walk(child)
++            elif isinstance(value, list):
++                for child in value:
++                    walk(child)
++
++        walk(json.loads(path.read_text(encoding="utf-8")))
++    return asset_jsons, file_references, ib_templates
++
++
++def shader_groups(root: Path) -> tuple[list[ShaderGroup], int]:
++    # Include newly applied patch paths and omit deleted tracked paths. This
++    # enumerates the parent app source, not .metal files in Git submodules.
++    files = tracked_resource_paths(root, "*.metal")
++    files = {path for path in files if path.is_file()}
++    # ffmpeg's standalone shader is compiled by its own native dependency
++    # build, not an apple_resource_bundle. Do not impose app-bundle flags on it.
++    skipped = {path for path in files if path == root / metal_input_audit.FFMPEG}
++    files -= skipped
++    if not files:
++        raise ValueError("No app resource Metal sources")
++    groups: dict[tuple[Path, str], ShaderGroup] = {}
++    packages = {}
++    for shader in sorted(files):
++        package = metal_input_audit.owning_package(shader, root)
++        if package not in packages:
++            packages[package] = metal_input_audit.resource_bundles(package, root)
++        matches = []
++        # Resolve the actual resource bundle with reviewed literal BUILD
++        # semantics, including filegroup references and glob exclusions.
++        for name, members in packages[package].items():
++            if shader not in members:
++                continue
++            group = ShaderGroup(package, name,
++                tuple(sorted(p for p in members if p.suffix == ".metal")),
++                tuple(sorted(p for p in members if p.suffix == ".h")))
++            matches.append(group)
++        if len(matches) != 1:
++            raise ValueError("Ambiguous or undeclared Metal resource: " + str(shader.relative_to(root)))
++        group = matches[0]
++        groups[(package, group.name)] = group
++    result = list(groups.values())
++    for group in result:
++        header_set = set(group.headers)
++        # Match pinned rules_apple: each MetalCompile action has the one
++        # translation unit and every .h in its own resource group, not peers.
++        for item in (*group.shaders, *group.headers):
++            if not exact_file(item):
++                raise ValueError("Case-mismatched Metal input: " + str(item.relative_to(root)))
++        for shader in group.shaders:
++            metal_input_audit.local_header_edges(shader, header_set)
++        if len({shader.stem for shader in group.shaders}) != len(group.shaders):
++            raise ValueError("Duplicate Metal AIR output in " + str(group.package.relative_to(root)))
++    return result, len(skipped)
++
++
++def _run(args: list[str], cwd: Path, deadline: float) -> subprocess.CompletedProcess[bytes]:
++    # These probes contain no app data or account credentials. Avoid accepting
++    # user-supplied shell code or dumping tool output in public actions logs.
++    remaining = deadline - time.monotonic()
++    if remaining <= 0:
++        raise TimeoutError("Native preflight reached its time limit")
++    env = {k: v for k, v in os.environ.items()
++           if k not in {"VISUALGRAM_API_ID", "VISUALGRAM_API_HASH"}}
++    return subprocess.run(args, cwd=cwd, env=env, capture_output=True,
++                          timeout=min(remaining, 45.0), check=False)
++
++
++def native_preflight(root: Path) -> None:
++    root = root.resolve()
++    deadline = time.monotonic() + PROBE_SECONDS
++    catalog_count, asset_files, ib_files = static_resource_counts(root)
++    print(f"Static resources: {catalog_count} asset inventories, {asset_files} exact file references, "
++          f"{ib_files} Interface Builder XML templates.")
++    audited = metal_input_audit.audit(root)
++    groups, skipped = shader_groups(root)
++    count = sum(len(group.shaders) for group in groups)
++    if (count != audited["declared_resource_shader_files"] or
++            len(groups) != audited["declared_resource_bundles"] or
++            skipped != len(audited["inactive_ffmpeg_sources"])):
++        raise ValueError("Resource audit and native shader probe disagree")
++    minimum = re.search(r'(?m)^minimum_os_version\s*=\s*"([0-9]+\.[0-9]+)"',
++                        (root / "Telegram/BUILD").read_text(encoding="utf-8"))
++    if minimum is None:
++        raise SystemExit("Native preflight: missing explicit minimum iOS version")
++    failed_tools = []
++    for tool in TOOLS:
++        result = _run(["xcrun", "--sdk", "iphoneos", "--find", tool], root, deadline)
++        if result.returncode or not Path(os.fsdecode(result.stdout).strip()).is_file():
++            failed_tools.append(tool)
++    # CMake, Meson, Ninja and ffmpeg's pkg-config are repository-provided
++    # pinned tools, so do not require or install separate Homebrew copies.
++    for tool in ("codesign", "ditto", "tar", "python3", "make", "git", "perl", "unzip"):
++        if not shutil.which(tool):
++            failed_tools.append(tool)
++    if failed_tools:
++        raise SystemExit("Native preflight: missing SDK/build tools (" + ", ".join(failed_tools) + ")")
++    sdk = _run(["xcrun", "--sdk", "iphoneos", "--show-sdk-path"], root, deadline)
++    developer = _run(["xcode-select", "-p"], root, deadline)
++    if (sdk.returncode or developer.returncode or
++            not Path(os.fsdecode(sdk.stdout).strip()).is_dir() or
++            not Path(os.fsdecode(developer.stdout).strip()).is_dir()):
++        raise SystemExit("Native preflight: selected Developer directory or iPhoneOS SDK missing")
++    failures: list[str] = []
++    compiled = 0
++    linked = 0
++    target = "air64-apple-ios" + minimum.group(1)
++    with tempfile.TemporaryDirectory(prefix="vg-native-probe-") as temporary:
++        work = Path(temporary)
++        for index, group in enumerate(groups):
++            isolated = work / str(index)
++            isolated.mkdir()
++            airs = []
++            complete = True
++            for action_index, shader in enumerate(group.shaders):
++                # Exactly the one source and declared headers are accessible,
++                # preserving include-relative paths. Do not accidentally find
++                # undeclared neighbours (including other .metal sources).
++                action_dir = isolated / str(action_index)
++                for item in (shader, *group.headers):
++                    copy = action_dir / item.relative_to(group.package)
++                    copy.parent.mkdir(parents=True, exist_ok=True)
++                    shutil.copyfile(item, copy)
++                input_file = action_dir / shader.relative_to(group.package)
++                air = isolated / (shader.stem + ".air")
++                try:
++                    result = _run(["xcrun", "--sdk", "iphoneos", "metal", "-c", "-target", target,
++                                   "-ffast-math", "-o", str(air), str(input_file)], action_dir, deadline)
++                except subprocess.TimeoutExpired:
++                    failures.append(str(shader.relative_to(root)) + ":timeout")
++                    complete = False
++                    continue
++                if result.returncode or not air.is_file() or air.stat().st_size == 0:
++                    failures.append(str(shader.relative_to(root)))
++                    complete = False
++                else:
++                    compiled += 1
++                    airs.append(str(air))
++            if complete:
++                output = isolated / "default.metallib"
++                try:
++                    result = _run(["xcrun", "--sdk", "iphoneos", "metallib", "-o", str(output), *airs],
++                                  isolated, deadline)
++                except subprocess.TimeoutExpired:
++                    failures.append(str(group.package.relative_to(root)) + ":metallib-timeout")
++                    continue
++                if result.returncode or not output.is_file() or output.stat().st_size == 0:
++                    failures.append(str(group.package.relative_to(root)) + ":metallib")
++                else:
++                    linked += 1
++    print(f"Native SDK resource preflight: {compiled}/{count} app shader sources, "
++          f"{linked}/{len(groups)} Metal libraries; {skipped} ffmpeg-specific sources excluded.")
++    if failures:
++        # Relative public source names only: do not dump compiler arguments or
++        # environment. The complete compiler pipeline is still separately run
++        # with encrypted diagnostics and credentials isolated.
++        raise SystemExit("Native preflight failed source groups: " + ", ".join(failures[:12]))
+diff --git a/tools/visualgram/redact_build_logs.py b/tools/visualgram/redact_build_logs.py
+new file mode 100644
+index 0000000000..dde3a7b9a0
+--- /dev/null
++++ b/tools/visualgram/redact_build_logs.py
+@@ -0,0 +1,81 @@
++"""Private diagnostic aggregation. This output MUST remain age-encrypted."""
++from __future__ import annotations
++
++import collections
++import os
++from pathlib import Path
++import re
++import sys
++import time
++
++
++CONTEXT_BYTES = 1_500_000
++TAIL_BYTES = 4_000_000
++LINE_BYTES = 12_000
++ERROR = re.compile(rb"\berror:|fatal error|undefined symbols|linker command failed|"
++                   rb"permission denied|no space left on device|traceback \(most recent|"
++                   rb"calledprocesserror|command not found", re.I)
++
++
++def _bounded_contexts(path: Path) -> bytes:
++    result = bytearray()
++    previous = collections.deque(maxlen=3)
++    seen: set[bytes] = set()
++    after = 0
++    deadline = time.monotonic() + 20
++    truncated = False
++
++    def append(line: bytes) -> None:
++        result.extend(line[:min(LINE_BYTES, CONTEXT_BYTES - len(result))])
++
++    with path.open("rb") as handle:
++        while True:
++            # Bound long-line memory and stop gathering once either the time
++            # or output budget is reached. The separate tail is always kept.
++            line = handle.readline(LINE_BYTES + 1)
++            if not line:
++                break
++            if len(result) >= CONTEXT_BYTES or time.monotonic() >= deadline:
++                truncated = True
++                break
++            key = line[:512]
++            if ERROR.search(line) and key not in seen:
++                seen.add(key)
++                append(b"\n[error context]\n")
++                for preceding in previous:
++                    append(preceding)
++                append(line)
++                after = 4
++            elif after:
++                append(line)
++                after -= 1
++            previous.append(line[:LINE_BYTES])
++    if truncated:
++        result.extend(b"\n[context scan bounded; final log tail follows]\n")
++    return bytes(result)
++
++
++def redact_logs(native: Path, validation: Path, output: Path, environment: dict[str, str]) -> None:
++    out = bytearray()
++    for label, path in (("native-build", native), ("packaging-validation", validation)):
++        if not path.is_file():
++            continue
++        out.extend(f"\n[{label}: bounded errors throughout log]\n".encode())
++        out.extend(_bounded_contexts(path))
++        with path.open("rb") as handle:
++            handle.seek(max(0, path.stat().st_size - TAIL_BYTES))
++            tail = handle.read(TAIL_BYTES)
++        out.extend(f"\n[{label}: last bounded log bytes]\n".encode())
++        out.extend(tail)
++    for name in ("VISUALGRAM_API_ID", "VISUALGRAM_API_HASH"):
++        secret = environment[name].encode()
++        if not secret:
++            raise ValueError("Missing expected credential for private redaction")
++        for variant in {secret, secret.lower(), secret.upper()}:
++            out = out.replace(variant, b"[REDACTED]")
++    output.write_bytes(out)
++
++
++if __name__ == "__main__":
++    os.umask(0o077)
++    redact_logs(*map(Path, sys.argv[1:4]), dict(os.environ))
 diff --git a/tools/visualgram/run-core-tests.sh b/tools/visualgram/run-core-tests.sh
 new file mode 100755
 index 0000000000..2c5e4ce4e5
@@ -6057,6 +6803,306 @@ index 0000000000..433a67b133
 +        self.assertIn("--ios_multi_cpus=sim_arm64", flags)
 +        self.assertNotIn("--features=disable_legacy_signing", flags)
 +        self.assertFalse(any(flag.startswith("--override_module=") for flag in flags))
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/visualgram/test_metal_inputs.py b/tools/visualgram/test_metal_inputs.py
+new file mode 100644
+index 0000000000..c0697b8d03
+--- /dev/null
++++ b/tools/visualgram/test_metal_inputs.py
+@@ -0,0 +1,90 @@
++"""Prove the pinned Metal include-input contract, including failure fixtures."""
++from pathlib import Path
++import tempfile
++import unittest
++
++from metal_input_audit import audit, glob_matches, local_header_edges, owning_package, resource_bundles
++
++
++ROOT = Path(__file__).resolve().parents[2]
++
++
++class MetalInputTests(unittest.TestCase):
++    def test_entire_project_metal_include_closure(self):
++        result = audit(ROOT)
++        self.assertEqual(result["source_files"], 35)
++        self.assertEqual(result["declared_resource_shader_files"], 34)
++        self.assertEqual(result["declared_resource_bundles"], 21)
++        self.assertEqual(len(result["local_headers"]), 3)
++        self.assertEqual(len(result["local_include_edges"]), 14)
++        self.assertEqual(result["sdk_include_edges"], 40)
++        self.assertEqual(len(result["inactive_ffmpeg_sources"]), 1)
++        self.assertFalse(result["native_apple_compiler_executed"])
++
++    def test_glob_matches_zero_or_many_whole_components(self):
++        self.assertTrue(glob_matches("Metal/loki_header.h", "Metal/**/*.h"))
++        self.assertTrue(glob_matches("Metal/include/detail.h", "Metal/**/*.h"))
++        self.assertFalse(glob_matches("Metal/include/detail.h", "Metal/*.h"))
++        self.assertFalse(glob_matches("Other/loki_header.h", "Metal/**/*.h"))
++
++    def test_original_misclassified_metal_header_fails(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            directory = Path(temporary)
++            shader = directory / "shader.metal"
++            header = directory / "loki_header.metal"
++            shader.write_text('#include "loki_header.metal"\n')
++            header.write_text("// declarations")
++            with self.assertRaisesRegex(ValueError, "not a source"):
++                local_header_edges(shader, {header})
++
++    def test_header_must_be_present_in_compile_action_inputs(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            directory = Path(temporary)
++            shader = directory / "shader.metal"
++            header = directory / "common.h"
++            shader.write_text('#include "common.h"\n')
++            header.write_text("// declarations")
++            with self.assertRaisesRegex(ValueError, "Missing declared sandbox header"):
++                local_header_edges(shader, set())
++            edges, sdk = local_header_edges(shader, {header})
++            self.assertEqual(edges, {(shader, header)})
++            self.assertFalse(sdk)
++            header.unlink()
++            with self.assertRaisesRegex(ValueError, "Missing declared sandbox header"):
++                local_header_edges(shader, {header})
++
++    def test_transitive_header_requires_an_explicit_input(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            directory = Path(temporary)
++            shader = directory / "shader.metal"
++            fragment = directory / "mesh.h"
++            geometry = directory / "geometry.h"
++            shader.write_text('#include "mesh.h"\n')
++            fragment.write_text('#include "geometry.h"\n')
++            geometry.write_text('#include <metal_stdlib>\n')
++            with self.assertRaisesRegex(ValueError, "Missing declared sandbox header"):
++                local_header_edges(shader, {fragment})
++            edges, sdk = local_header_edges(shader, {fragment, geometry})
++            self.assertEqual(edges, {(shader, fragment), (fragment, geometry)})
++            self.assertEqual(sdk, {(geometry, "metal_stdlib")})
++
++    def test_nested_package_is_not_a_parent_glob_input(self):
++        with tempfile.TemporaryDirectory() as temporary:
++            package = Path(temporary)
++            (package / "Metal").mkdir()
++            child = package / "Metal" / "nested"
++            child.mkdir()
++            (child / "BUILD").write_text("")
++            (child / "nested.h").write_text("")
++            top = package / "Metal" / "main.metal"
++            top.write_text("")
++            (package / "BUILD").write_text(
++                'filegroup(name="sources", srcs=glob(["Metal/**/*.metal", "Metal/**/*.h"]))\n'
++                'apple_resource_bundle(name="bundle",resources=[":sources"])\n'
++            )
++            self.assertEqual(owning_package(child / "nested.h", package), child)
++            self.assertEqual(resource_bundles(package, package), {"bundle": {top}})
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/tools/visualgram/test_native_dependency_paths.py b/tools/visualgram/test_native_dependency_paths.py
+new file mode 100644
+index 0000000000..01e257e368
+--- /dev/null
++++ b/tools/visualgram/test_native_dependency_paths.py
+@@ -0,0 +1,198 @@
++"""Host-independent tests. Apple compiler/tool outputs below are fixtures only."""
++from __future__ import annotations
++
++from contextlib import redirect_stdout
++import io
++import os
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++import unittest
++from unittest import mock
++
++import native_preflight
++import redact_build_logs
++
++ROOT = Path(__file__).resolve().parents[2]
++DAV1D = ROOT / "third-party/dav1d/build-dav1d-bazel.sh"
++OLD_ROOT = "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer"
++OLD_SDK = OLD_ROOT + "/SDKs/iPhoneOS.sdk"
++
++
++class Dav1dDevicePaths(unittest.TestCase):
++    def fixture(self, root: Path, malformed=False):
++        build = root / "build source"
++        crossfiles = build / "dav1d/package/crossfiles"
++        crossfiles.mkdir(parents=True)
++        developer = root / "Xcode Versioned.app/Contents/Developer"
++        platform = developer / "Platforms/iPhoneOS.platform/Developer"
++        sdk = platform / "SDKs/iPhoneOS27.1.sdk"
++        sdk.mkdir(parents=True)
++        src = crossfiles / "arm64-iPhoneOS.meson"
++        config = "[binaries]\n" + "\n".join(
++             f"{key} = ['clang', '-arch', 'arm64', '-isysroot', '{OLD_SDK}']"
++             for key in ("c", "cpp", "objc", "objcpp")) + f"\n[properties]\nroot = '{OLD_ROOT}'\n"
++        if malformed:
++            config = config.replace(OLD_SDK, "/unexpected/device.sdk", 1)
++        src.write_text(config)
++        fake = root / "fake-bin"
++        fake.mkdir()
++        commands = {
++            "xcode-select": '#!/bin/sh\n[ "$1" = "-p" ] || exit 2\nprintf "%s\\n" "$FAKE_DEVELOPER"\n',
++            "xcrun": '#!/bin/sh\n[ "$*" = "--sdk iphoneos --show-sdk-path" ] || exit 2\nprintf "%s\\n" "$FAKE_SDK"\n',
++            "meson.py": '#!/bin/sh\nprintf "%s\\n" "$@" > "$FAKE_MESON_RECEIPT"\n',
++            "ninja": '#!/bin/sh\nexit 0\n',
++        }
++        for name, body in commands.items():
++            item = fake / name
++            item.write_text(body)
++            item.chmod(0o755)
++        receipt = root / "meson-args.txt"
++        env = dict(os.environ, PATH=str(fake) + os.pathsep + os.environ["PATH"],
++                   FAKE_DEVELOPER=str(developer), FAKE_SDK=str(sdk), FAKE_MESON_RECEIPT=str(receipt))
++        return build, src, config, platform, sdk, receipt, env
++
++    def test_device_versioned_xcode_and_sdk(self):
++        with tempfile.TemporaryDirectory() as td:
++            build, src, original, platform, sdk, receipt, env = self.fixture(Path(td))
++            run = subprocess.run(["bash", str(DAV1D), "arm64", str(build)], env=env, capture_output=True)
++            self.assertEqual(run.returncode, 0, run.stderr.decode())
++            self.assertEqual(src.read_text(), original)
++            converted = src.with_name("arm64-iPhoneOS-custom.meson").read_text()
++            self.assertEqual(converted.count(str(sdk)), 4)
++            self.assertEqual(converted.count(str(platform)), 5)
++            self.assertNotIn(OLD_ROOT, converted)
++            self.assertIn("--cross-file=../package/crossfiles/arm64-iPhoneOS-custom.meson", receipt.read_text())
++
++    def test_unexpected_crossfile_fails_before_configuring(self):
++        with tempfile.TemporaryDirectory() as td:
++            build, src, original, _, _, receipt, env = self.fixture(Path(td), malformed=True)
++            run = subprocess.run(["bash", str(DAV1D), "arm64", str(build)], env=env, capture_output=True)
++            self.assertNotEqual(run.returncode, 0)
++            self.assertEqual(src.read_text(), original)
++            self.assertFalse(receipt.exists())
++
++
++class ResourcePreflight(unittest.TestCase):
++    def git(self, root, *args):
++        subprocess.check_call(["git", *args], cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
++
++    def fixture(self, root: Path, header_pattern=True, bad_header=False):
++        pkg = root / "submodules/Demo"
++        metal = pkg / "Metal"
++        metal.mkdir(parents=True)
++        header = metal / ("shared.metal" if bad_header else "shared.h")
++        header.write_text("// supplied helper\n")
++        for name in ("first", "second"):
++            (metal / f"{name}.metal").write_text(f'#include "{header.name}"\n')
++        (pkg / "BUILD").write_text('filegroup(\n    name = "Metal",\n    srcs = glob(["Metal/*.metal"' +
++            (', "Metal/*.h"' if header_pattern else '') + ']),\n)\n' +
++            'apple_resource_bundle(name = "ShaderBundle", resources = [":Metal"])\n')
++        telegram = root / "Telegram"
++        telegram.mkdir()
++        (telegram / "BUILD").write_text('minimum_os_version = "15.0"\n')
++        self.git(root, "init", "-q")
++        self.git(root, "add", ".")
++        return pkg
++
++    def test_current_complete_app_metal_manifest(self):
++        groups, excluded = native_preflight.shader_groups(ROOT.resolve())
++        self.assertEqual(sum(len(group.shaders) for group in groups), 34)
++        self.assertEqual(sum(len(group.headers) for group in groups), 3)
++        self.assertEqual(len(groups), 21)
++        self.assertEqual(excluded, 1)
++
++    def test_current_asset_candidate_references_and_xml(self):
++        self.assertEqual(native_preflight.static_resource_counts(ROOT.resolve()),
++                         (1752, 1825, 9))
++
++    def test_undeclared_h_is_rejected_even_if_present(self):
++        with tempfile.TemporaryDirectory() as td:
++            root = Path(td).resolve()
++            self.fixture(root, header_pattern=False)
++            with self.assertRaisesRegex(ValueError, "Missing declared sandbox header"):
++                native_preflight.shader_groups(root)
++
++    def test_metal_named_header_is_rejected(self):
++        with tempfile.TemporaryDirectory() as td:
++            root = Path(td).resolve()
++            self.fixture(root, bad_header=True)
++            with self.assertRaisesRegex(ValueError, "Metal include must be a declared .h"):
++                native_preflight.shader_groups(root)
++
++    def test_probe_uses_declared_input_sandbox_and_links_every_group(self):
++        with tempfile.TemporaryDirectory() as td:
++            root = Path(td).resolve()
++            self.fixture(root)
++            fake_binary = root / "fake-compiler"
++            fake_binary.write_text("fixture")
++            actions = []
++            def execute(argv, cwd, deadline):
++                if "--find" in argv:
++                    return subprocess.CompletedProcess(argv, 0, (str(fake_binary)+"\n").encode(), b"")
++                if "--show-sdk-path" in argv or argv[0] == "xcode-select":
++                    return subprocess.CompletedProcess(argv, 0, (str(root)+"\n").encode(), b"")
++                if "metal" in argv:
++                    self.assertIn("air64-apple-ios15.0", argv)
++                    self.assertIn("-ffast-math", argv)
++                    self.assertEqual(len(list(cwd.rglob("*.metal"))), 1)
++                    self.assertEqual(len(list(cwd.rglob("*.h"))), 1)
++                    actions.append("metal")
++                elif "metallib" in argv:
++                    self.assertEqual(sum(1 for part in argv if part.endswith(".air")), 2)
++                    actions.append("link")
++                else:
++                    self.fail(f"Unexpected probe action: {argv[0]}")
++                Path(argv[argv.index("-o")+1]).write_bytes(b"fixture")
++                return subprocess.CompletedProcess(argv, 0, b"", b"")
++            with (mock.patch.object(native_preflight, "_run", side_effect=execute),
++                  mock.patch.object(native_preflight.metal_input_audit, "audit", return_value={
++                      "declared_resource_shader_files":2,
++                      "declared_resource_bundles":1,
++                      "inactive_ffmpeg_sources":[],
++                  }),
++                  mock.patch.object(native_preflight.shutil, "which", return_value=str(fake_binary)),
++                  redirect_stdout(io.StringIO()) as stdout):
++                native_preflight.native_preflight(root)
++            self.assertEqual(actions, ["metal", "metal", "link"])
++            self.assertIn("2/2 app shader sources, 1/1 Metal libraries", stdout.getvalue())
++
++    def test_subprocess_never_receives_application_secrets(self):
++        import time
++        env = dict(os.environ, VISUALGRAM_API_ID="test-fixture", VISUALGRAM_API_HASH="synthetic")
++        with (mock.patch.dict(os.environ, env, clear=True),
++              mock.patch.object(native_preflight.subprocess, "run") as execute):
++            native_preflight._run(["xcrun", "--sdk", "iphoneos", "--find", "metal"], ROOT, time.monotonic()+5)
++        kwargs = execute.call_args.kwargs
++        self.assertNotIn("VISUALGRAM_API_ID", kwargs["env"])
++        self.assertNotIn("VISUALGRAM_API_HASH", kwargs["env"])
++        self.assertLessEqual(kwargs["timeout"], 5)
++
++
++class PrivateDiagnostics(unittest.TestCase):
++    def test_retains_early_and_late_independent_errors_and_redacts(self):
++        with tempfile.TemporaryDirectory() as td:
++            path = Path(td)
++            native = path / "build.log"
++            validation = path / "validation.log"
++            out = path / "output.log"
++            secret = "synthetic-fixture"
++            native.write_bytes(
++                b"hello\nERROR: first compiler bug synthetic-fixture\ncontext\n" +
++                (b"progress line " + b"x"*180 + b"\n") * 24_000 +
++                b"ERROR: second linker bug SYNTHETIC-FIXTURE\n")
++            validation.write_text("error: artifact validation synthetic-fixture\n")
++            redact_build_logs.redact_logs(native, validation, out,
++                {"VISUALGRAM_API_ID": "31415926", "VISUALGRAM_API_HASH": secret})
++            content = out.read_bytes()
++            self.assertIn(b"first compiler bug", content)
++            self.assertIn(b"second linker bug", content)
++            self.assertIn(b"artifact validation", content)
++            self.assertIn(b"[REDACTED]", content)
++            self.assertNotIn(secret.encode(), content.lower())
++            self.assertLessEqual(len(content), 2*(redact_build_logs.CONTEXT_BYTES+redact_build_logs.TAIL_BYTES)+1000)
 +
 +
 +if __name__ == "__main__":

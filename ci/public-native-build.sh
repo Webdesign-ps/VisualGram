@@ -3,54 +3,7 @@
 set -euo pipefail
 umask 077
 [[ "${RUNNER_DEBUG:-0}" == 0 ]] || { printf '%s\n' 'Debug execution is not allowed.' >&2; exit 1; }
-[[ "${GITHUB_REPOSITORY:-}" == 'Webdesign-ps/VisualGram' && "${GITHUB_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_TRIGGERING_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_REF:-}" == 'refs/heads/main' && "${GITHUB_RUN_ATTEMPT:-}" == 1 && ( "${GITHUB_EVENT_NAME:-}" == workflow_dispatch || "${GITHUB_EVENT_NAME:-}" == push ) ]] || { printf '%s\n' 'Unapproved repository or trigger.' >&2; exit 1; }
-
-# One-shot only, after the exact separately reviewed source-fix commit.
-if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then
-  if ! python3 - '2cf317d95ba94851bf727b11599843241f557c2a' <<'VALIDATE_PUSH'
-from pathlib import Path
-import json, os, subprocess, sys
-
-def require(condition):
-    if not condition:
-        raise RuntimeError("unexpected trigger metadata")
-
-def git(*args):
-    return subprocess.check_output(
-        ["git", *args], cwd=os.environ["GITHUB_WORKSPACE"], stderr=subprocess.DEVNULL
-    )
-
-try:
-    base = sys.argv[1]
-    env = os.environ
-    ev = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
-    repo = ev["repository"]
-    require(env["GITHUB_REPOSITORY_ID"] == "1515779058")
-    require(env["GITHUB_REPOSITORY_OWNER_ID"] == "314584898")
-    require(env["GITHUB_ACTOR_ID"] == "314584898")
-    require(env["GITHUB_WORKFLOW_REF"] == "Webdesign-ps/VisualGram/.github/workflows/visualgram-public-encrypted.yml@refs/heads/main")
-    require(ev["sender"]["id"] == 314584898 and ev["sender"]["login"] == "Webdesign-ps")
-    require(repo["id"] == 1515779058 and repo["full_name"] == "Webdesign-ps/VisualGram")
-    require(repo["private"] is False and repo["owner"]["id"] == 314584898)
-    require(ev["ref"] == "refs/heads/main" and ev["before"] == base)
-    require(all(ev[key] is False for key in ("created", "deleted", "forced")))
-    head = env["GITHUB_SHA"]
-    require(ev["after"] == head == env["GITHUB_WORKFLOW_SHA"])
-    require(git("rev-parse", "HEAD").strip().decode("ascii") == head)
-    parents = git("rev-list", "--parents", "-n", "1", "HEAD").split()
-    require(parents == [head.encode("ascii"), base.encode("ascii")])
-    changes = git("diff", "--name-only", "-z", "--no-renames", base, "HEAD").split(b"\0")
-    require(changes[-1] == b"" and sorted(changes[:-1]) == sorted((
-        b".github/workflows/visualgram-public-encrypted.yml", b"ci/public-native-build.sh",
-    )))
-except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
-    raise SystemExit(1)
-VALIDATE_PUSH
-  then
-    printf '%s\n' 'Unapproved one-shot push; no native build started.' >&2
-    exit 1
-  fi
-fi
+[[ "${GITHUB_REPOSITORY:-}" == 'Webdesign-ps/VisualGram' && "${GITHUB_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_TRIGGERING_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_REF:-}" == 'refs/heads/main' && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] || { printf '%s\n' 'Unapproved repository or trigger.' >&2; exit 1; }
 
 source_dir="$RUNNER_TEMP/VisualGramClient"
 age_bin="$RUNNER_TEMP/vg-age/age/age"
@@ -116,23 +69,12 @@ else
   # but its authenticated encryption, not log masking/redaction, is the confidentiality boundary.
   payload="$private/payload"
   kind=diagnostic
-  python3 - "$private/native-build.log" "$private/validation.log" "$payload/BuildFailure.log" <<'PY' > "$private/redact.log" 2>&1
-import os, pathlib, sys
-out = bytearray()
-for label, filename in [('native-build', sys.argv[1]), ('packaging-validation', sys.argv[2])]:
-    path = pathlib.Path(filename)
-    if not path.is_file():
-        continue
-    with path.open('rb') as handle:
-        handle.seek(max(0, path.stat().st_size - 4_000_000))
-        data = handle.read(4_000_000)
-    out.extend(f'\n[{label}: last bounded log bytes]\n'.encode()); out.extend(data)
-for name in ('VISUALGRAM_API_ID', 'VISUALGRAM_API_HASH'):
-    secret = os.environ[name].encode()
-    for variant in {secret, secret.lower(), secret.upper()}:
-        out = out.replace(variant, b'[REDACTED]')
-pathlib.Path(sys.argv[3]).write_bytes(out)
-PY
+  # Recheck the patch-pinned collector after the build, before executing it.
+  if ! printf '%s  %s\n' 'de7e5a2eacc65faadb8e4687b87a7c813528e0e7b4a412bcda45758bdf7f87ef' "$source_dir/tools/visualgram/redact_build_logs.py" | shasum -a 256 -c - > "$private/redact-check.log" 2>&1; then
+    printf '%s\n' 'Private diagnostic collector integrity check failed; no output uploaded.' >&2
+    exit 1
+  fi
+  python3 "$source_dir/tools/visualgram/redact_build_logs.py" "$private/native-build.log" "$private/validation.log" "$payload/BuildFailure.log" > "$private/redact.log" 2>&1
   member_names=(BuildFailure.log)
 fi
 

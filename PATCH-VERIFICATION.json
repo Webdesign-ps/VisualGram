@@ -1,7 +1,7 @@
 {
   "upstream": "4334a025cfdfcbf10ed5d98d5f07914797e7c19f",
   "method": "fresh exact upstream bytes for all patch targets, git apply --check and git apply --binary, full filename/byte validation",
-  "verified_target_count": 28,
+  "verified_target_count": 39,
   "tested_with_genuine_full_ios_build": false,
   "files": [
     {
@@ -112,6 +112,34 @@
     },
     {
       "operation": "M",
+      "path": "submodules/TelegramUI/Components/DustEffect/BUILD",
+      "bytes": 1372,
+      "sha256": "4494eea2941dadab60ffa11523494c57268dcd30b822fbbcb2a03866aa58860e"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/TelegramUI/Components/DustEffect/Metal/DustEffectShaders.metal",
+      "bytes": 16421,
+      "sha256": "b85e0a2c96f53742a873f8950336308ad8dfefd529a1b0368a0f310abba61df1"
+    },
+    {
+      "operation": "M",
+      "path": "submodules/TelegramUI/Components/DustEffect/Metal/loki.metal",
+      "bytes": 1709,
+      "sha256": "4a0224ea1cfb4cb2249c5ba6273eb60371fd4060c9e1529b662447f232833478"
+    },
+    {
+      "operation": "A",
+      "path": "submodules/TelegramUI/Components/DustEffect/Metal/loki_header.h",
+      "bytes": 1619,
+      "sha256": "03ff37f00baf36c07b8a93470c14b33fbcb8dff8a81815f194002fe65e5d5af4"
+    },
+    {
+      "operation": "D",
+      "path": "submodules/TelegramUI/Components/DustEffect/Metal/loki_header.metal"
+    },
+    {
+      "operation": "M",
       "path": "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift",
       "bytes": 124178,
       "sha256": "422675d774ab8d08fd19766aaed0e943385ecefd46b09a1d848e0a15540824a0"
@@ -141,6 +169,12 @@
       "sha256": "5e9370b7aebc7304c8ffbdad42ed8d299086bade8e4ab5bfce7051342e0d0a05"
     },
     {
+      "operation": "M",
+      "path": "third-party/dav1d/build-dav1d-bazel.sh",
+      "bytes": 4127,
+      "sha256": "0fea8ed687e747e2f57aa98b180c1b6a9ee21ffe9a3d9a2e3a86059eefbf3561"
+    },
+    {
       "operation": "A",
       "path": "tools/visualgram/INSTALL-UK.md",
       "bytes": 12325,
@@ -149,8 +183,26 @@
     {
       "operation": "A",
       "path": "tools/visualgram/build.py",
-      "bytes": 14608,
-      "sha256": "6eca5579d30f87ae2984254e4a34adc1d6b0b3bf72f9b8e3cb6be4f2e246c953"
+      "bytes": 15209,
+      "sha256": "0214f9297316cd59e96957e216949050418a4cf510732705f48a0ae540ad023b"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/metal_input_audit.py",
+      "bytes": 10360,
+      "sha256": "bf92bb5826d6d7230e042178bcbeedd0c014f9b2410f75db277cc0718550dad9"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/native_preflight.py",
+      "bytes": 11422,
+      "sha256": "9e0031bf28e030f5874a226377e968f954dd4abde4b96a665afc98bac2e60e8b"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/redact_build_logs.py",
+      "bytes": 2925,
+      "sha256": "de7e5a2eacc65faadb8e4687b87a7c813528e0e7b4a412bcda45758bdf7f87ef"
     },
     {
       "operation": "A",
@@ -166,23 +218,53 @@
     },
     {
       "operation": "A",
+      "path": "tools/visualgram/test_metal_inputs.py",
+      "bytes": 4350,
+      "sha256": "52b7279dc5f3db9a2621576d1e040d2ef3a231c99bc20859f432a89e5fd444e3"
+    },
+    {
+      "operation": "A",
+      "path": "tools/visualgram/test_native_dependency_paths.py",
+      "bytes": 10020,
+      "sha256": "2a206bd12dc2d80bd27fbe6ab64622d662770e4833a5a7e8e083da1500f5cad6"
+    },
+    {
+      "operation": "A",
       "path": "tools/visualgram/tests/VisualGramStateTests.swift",
       "bytes": 14818,
       "sha256": "4008cf230434b6ec95dc1ff8c67e5713aaff3f3605a2809873181473109a5fc7"
     }
   ],
-  "patch_sha256": "700bc1b992d70aff7763e1ad3da8e5409f98e85f6fae5dcf1193b6ff2907ed98",
-  "previous_patch_sha256": "92019bf113051de6cc1de59d7130bcfe96e26932fd12561068fc10ef482b0b4d",
+  "patch_sha256": "c998130df45f12734b0c257b063e0a5b6765cc3b4e48e3f7c0d8cca49dba16b4",
+  "previous_patch_sha256": "700bc1b992d70aff7763e1ad3da8e5409f98e85f6fae5dcf1193b6ff2907ed98",
   "fixed_paths": [
-    "build-system/Make/Make.py",
-    "submodules/SettingsUI/Sources/VisualGram/VisualGramSettings.swift",
-    "tools/visualgram/test_build.py"
+    "submodules/TelegramUI/Components/DustEffect/BUILD",
+    "submodules/TelegramUI/Components/DustEffect/Metal/DustEffectShaders.metal",
+    "submodules/TelegramUI/Components/DustEffect/Metal/loki.metal",
+    "submodules/TelegramUI/Components/DustEffect/Metal/loki_header.h",
+    "submodules/TelegramUI/Components/DustEffect/Metal/loki_header.metal",
+    "third-party/dav1d/build-dav1d-bazel.sh",
+    "tools/visualgram/build.py",
+    "tools/visualgram/metal_input_audit.py",
+    "tools/visualgram/native_preflight.py",
+    "tools/visualgram/redact_build_logs.py",
+    "tools/visualgram/test_metal_inputs.py",
+    "tools/visualgram/test_native_dependency_paths.py"
   ],
   "previous_macos_check": {
-    "source_head": "4122269ef026daad212dc700db58d3cff95bd57d",
-    "run_number": 4,
+    "source_head": "3330c0d5c70ba12581e9f913063cb1de5ab2c87e",
+    "run_number": 5,
     "toolchain": "Xcode 27.1; iPhoneOS 27.1",
-    "result": "source and device analysis passed; native execution reached action 1590 of 14654, then XibCompile tagged no-sandbox could not execute with sandbox-only strategy",
+    "result": "MetalCompile action reached actual SDK but failed undeclared loki_header.metal include",
     "sdk_typecheck": false
+  },
+  "audit_coverage": {
+    "metal_resource_translation_units": 34,
+    "declared_metal_resource_bundles": 21,
+    "metal_include_headers": 3,
+    "metal_local_include_edges": 14,
+    "metal_sdk_include_edges": 40,
+    "pinned_gitlink_trees_censused": 14,
+    "metal_native_probe_still_requires_apple_runner": true
   }
 }
