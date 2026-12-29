@@ -36,7 +36,7 @@ jobs:
           [[ "${RUNNER_DEBUG:-0}" == 0 ]] || { echo 'Disable runner debug before building.' >&2; exit 1; }
           [[ "$(uname -m)" == arm64 && "$(sw_vers -productVersion | cut -d. -f1)" == 27 ]]
           [[ "$(xcodebuild -version | sed -n '1p')" == 'Xcode 27.1' ]] || { echo 'Exact Xcode 27.1 unavailable.' >&2; exit 1; }
-          printf '%s  %s\n' '7e29ee8c6a417aa3b35890caf1310666b12b1aa47f336f51baaa6a7a30fe778f' VisualGram.patch | shasum -a 256 -c -
+          printf '%s  %s\n' '92019bf113051de6cc1de59d7130bcfe96e26932fd12561068fc10ef482b0b4d' VisualGram.patch | shasum -a 256 -c -
           printf '%s  %s\n' 'b3cdaabcaa6b173390be4a48a14a57853aff34ad0014c83e927389e7934987ad' bootstrap.sh | shasum -a 256 -c -
           printf '%s  %s\n' 'ce9fd7f2fbef5c5d0ae78ee72f390396fc0e2e7b82671dbe49be376f7f754bf3' ci/public-native-build.sh | shasum -a 256 -c -
           printf '%s  %s\n' '3af5ee013e2929b58545650bec463f18e5bec5a31af2da21491baa0f604fd5d7' ci/age-recipient.txt | shasum -a 256 -c -
