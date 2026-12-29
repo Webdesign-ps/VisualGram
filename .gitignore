@@ -7,3 +7,8 @@
 *.p12
 *.pem
 *.key
+
+*.dpapi
+*.age
+BuildFailure.log
+__pycache__/

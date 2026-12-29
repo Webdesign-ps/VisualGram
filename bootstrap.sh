@@ -17,6 +17,8 @@ test "$(git -C "$dest" rev-parse HEAD)" = "$upstream"
 git -C "$dest" switch -c visualgram
 git -C "$dest" apply --check --binary "$here/VisualGram.patch"
 git -C "$dest" apply --binary "$here/VisualGram.patch"
+git -C "$dest" apply --check "$here/ci/native.patch"
+git -C "$dest" apply "$here/ci/native.patch"
 if [[ "${2:-}" == --with-submodules ]]; then
   git -C "$dest" -c protocol.file.allow=never submodule update --init --recursive --jobs 4
 fi

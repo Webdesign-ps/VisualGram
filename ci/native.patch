@@ -1,0 +1,205 @@
+diff --git a/build-system/Make/Make.py b/build-system/Make/Make.py
+index 17e81c9..e4a45fc 100644
+--- a/build-system/Make/Make.py
++++ b/build-system/Make/Make.py
+@@ -303,7 +303,12 @@ class BazelCommandLine:
+         if self.lock:
+             combined_arguments += ['--lockfile_mode=error']
+ 
+-        if self.custom_target is not None:
++        if self.apple_packaging_fallback and os.environ.get("VG_DEPENDENCY_CHECK") == "1":
++            combined_arguments += [
++                "//submodules/TelegramCore/SyncCore:VisualGramLeanPreflight",
++                "//submodules/TelegramCore/SyncCore:VisualGramMediaPreflight",
++            ]
++        elif self.custom_target is not None:
+             combined_arguments += [self.custom_target]
+         else:
+             combined_arguments += ['Telegram/Telegram']
+@@ -341,6 +346,9 @@ class BazelCommandLine:
+                 '--disk_cache={path}'.format(path=self.cache_dir)
+             ]
+ 
++        # Only the filtered preflight snapshot is ever saved to GitHub.
++        if self.apple_packaging_fallback and os.environ.get("VG_LOCAL_CACHE") and self.cache_dir is None:
++            combined_arguments.append("--disk_cache=" + os.environ["VG_LOCAL_CACHE"])
+         combined_arguments += self.configuration_args
+         if self.profile_swift:
+             combined_arguments += ['--config=swift_profile']
+diff --git a/build-system/lean/lean_build.py b/build-system/lean/lean_build.py
+index 4ed0684..dfb4455 100644
+--- a/build-system/lean/lean_build.py
++++ b/build-system/lean/lean_build.py
+@@ -61,6 +61,19 @@ def rewrite_stdlib_init_calls(text, stdlib_modules):
+     return '\n'.join(lines), count
+ 
+ 
++def physical_root(root, source):
++    # Bazel symlinks each file into a sandbox, not necessarily its parents.
++    # Lean canonicalizes the input filename before deriving the module name.
++    relative = os.path.relpath(source, root)
++    if relative == os.pardir or relative.startswith(os.pardir + os.sep):
++        raise ValueError("Lean input outside declared package")
++    physical = os.path.realpath(source)
++    suffix = os.sep + relative
++    if not physical.endswith(suffix):
++        raise ValueError("Lean symlink changed the declared module path")
++    return physical[:-len(suffix)] or os.sep
++
++
+ def compile_module(args):
+     with open(args.src, encoding='utf-8') as f:
+         text = f.read()
+@@ -72,7 +85,7 @@ def compile_module(args):
+     for out in (args.olean, args.ilean, args.c):
+         if out:
+             os.makedirs(os.path.dirname(out) or '.', exist_ok=True)
+-    command = [args.lean, '--root=' + args.root, '-o', args.olean, '-i', args.ilean]
++    command = [args.lean, '--root=' + physical_root(args.root, args.src), '-o', args.olean, '-i', args.ilean]
+     if args.c:
+         command += ['-c', args.c]
+     command.append(args.src)
+@@ -122,7 +135,7 @@ def stdlib_module(args):
+     source_root = os.path.join(args.sysroot, 'src', 'lean')
+     source = os.path.join(source_root, *args.module.split('.')) + '.lean'
+     os.makedirs(os.path.dirname(args.c) or '.', exist_ok=True)
+-    result = subprocess.run([args.lean, '--root=' + source_root, '-c', args.c, source], capture_output=True, text=True)
++    result = subprocess.run([args.lean, '--root=' + physical_root(source_root, source), '-c', args.c, source], capture_output=True, text=True)
+     if result.returncode != 0:
+         sys.stdout.write(result.stdout)
+         sys.stderr.write(result.stderr)
+diff --git a/submodules/TelegramCore/SyncCore/BUILD b/submodules/TelegramCore/SyncCore/BUILD
+index 4786135..3ffa91e 100644
+--- a/submodules/TelegramCore/SyncCore/BUILD
++++ b/submodules/TelegramCore/SyncCore/BUILD
+@@ -1,3 +1,4 @@
++load("@build_bazel_rules_apple//apple:ios.bzl", "ios_build_test")
+ load("@lean_stdlib_modules//:modules.bzl", "LEAN_STDLIB_ROOTS")
+ load("@bazel_skylib//rules:build_test.bzl", "build_test")
+ load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+@@ -7,6 +8,34 @@ load("@rules_cc//cc:objc_library.bzl", "objc_library")
+ load("@rules_shell//shell:sh_test.bzl", "sh_test")
+ load("//build-system/lean:lean.bzl", "LEAN_C_COPTS", "lean_bindings", "lean_library", "lean_proof_check", "lean_shaker")
+ 
++# Compile with the app's iOS split transition, without linking Telegram.
++ios_build_test(
++    name = "VisualGramLeanPreflight",
++    minimum_os_version = "15.0",
++    tags = ["manual"],
++    targets = [
++        "//build-system/lean:lean_stdlib_c",
++        "//build-system/lean:lean_stdlib",
++        ":SyncCoreLean",
++        ":SyncCoreC",
++        ":LeanSyncCoreC",
++    ],
++)
++
++ios_build_test(
++    name = "VisualGramMediaPreflight",
++    minimum_os_version = "15.0",
++    tags = ["manual"],
++    targets = [
++        "//third-party/webrtc:webrtc",
++        "//third-party/webrtc:webrtc_objc",
++        "//third-party/webrtc:webrtc_platform_helpers",
++        "//third-party/td:td_build",
++        "//third-party/td:TdBinding",
++        "//submodules/TgVoipWebrtc:TgVoipWebrtc",
++    ],
++)
++
+ # The Lean sync core (docs/superpowers/specs/2026-10-26-lean-sync-core-design.md; CLAUDE.md beside this file).
+ # Modules under SyncCore/ and the generated SyncCoreExport are linked into the app; Proofs/, Bindings/ and Tools/
+ # never are.
+diff --git a/third-party/td/build-td-bazel.sh b/third-party/td/build-td-bazel.sh
+index fc6f43b..da3fafb 100755
+--- a/third-party/td/build-td-bazel.sh
++++ b/third-party/td/build-td-bazel.sh
+@@ -1,7 +1,8 @@
+ #!/bin/sh
+ 
+ set -e
+-set -x
++# Both phases share CPU and memory with concurrent Bazel actions.
++jobs=2
+ 
+ ARCH="$1"
+ 
+@@ -23,20 +24,17 @@ cd "$BUILD_DIR"
+ mkdir native-build
+ cd native-build
+ cmake -DTD_GENERATE_SOURCE_FILES=ON ../td
+-cmake --build . -- -j$(sysctl -n hw.ncpu)
++cmake --build . --parallel "$jobs"
+ cd ..
+ 
+ if [ "$ARCH" = "arm64" ]; then
+-  IOS_PLATFORMDIR="$(xcode-select -p)/Platforms/iPhoneOS.platform"
+-  IOS_SYSROOT=($IOS_PLATFORMDIR/Developer/SDKs/iPhoneOS*.sdk)
++  IOS_SYSROOT="$(xcrun --sdk iphoneos --show-sdk-path)"
+   export CFLAGS="-arch arm64 --target=arm64-apple-ios13.0 -miphoneos-version-min=13.0 -w"
+ elif [ "$ARCH" = "sim_arm64" ]; then
+-  IOS_PLATFORMDIR="$(xcode-select -p)/Platforms/iPhoneSimulator.platform"
+-  IOS_SYSROOT=($IOS_PLATFORMDIR/Developer/SDKs/iPhoneSimulator*.sdk)
++  IOS_SYSROOT="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+   export CFLAGS="-arch arm64 --target=arm64-apple-ios13.0-simulator -miphonesimulator-version-min=13.0 -w"
+ elif [ "$ARCH" = "macos_arm64" ]; then
+-  IOS_PLATFORMDIR="$(xcode-select -p)/Platforms/MacOSX.platform"
+-  IOS_SYSROOT=($IOS_PLATFORMDIR/Developer/SDKs/MacOSX*.sdk)
++  IOS_SYSROOT="$(xcrun --sdk macosx --show-sdk-path)"
+   export CFLAGS="-arch arm64 --target=arm64-apple-macosx14.0 -mmacosx-version-min=14.0 -w"
+ else
+   echo "Unsupported architecture $ARCH"
+@@ -53,5 +51,5 @@ echo "set(CMAKE_SYSTEM_NAME Darwin)" >> toolchain.cmake
+ echo "set(CMAKE_SYSTEM_PROCESSOR aarch64)" >> toolchain.cmake
+ echo "set(CMAKE_C_COMPILER $(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang)" >> toolchain.cmake
+ 
+-cmake -G"Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake -DCMAKE_OSX_SYSROOT=${IOS_SYSROOT[0]} ../td $options
+-make tde2e -j$(sysctl -n hw.ncpu)
++cmake -G"Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE=toolchain.cmake "-DCMAKE_OSX_SYSROOT=$IOS_SYSROOT" ../td $options
++cmake --build . --target tde2e --parallel "$jobs"
+diff --git a/third-party/webrtc/BUILD b/third-party/webrtc/BUILD
+index b103ef7..6f8768c 100644
+--- a/third-party/webrtc/BUILD
++++ b/third-party/webrtc/BUILD
+@@ -3276,6 +3276,15 @@ cc_library(
+     ],
+ )
+ 
++# The ObjC SDK and platform helpers need C++ headers without linking
++# :webrtc (which itself depends on the helpers). Export SDK headers to
++# TgVoipWebrtc as well. Include paths alone do not declare sandbox inputs.
++cc_library(
++    name = "webrtc_interface_headers",
++    hdrs = glob(["webrtc/**/*.h", "dependencies/**/*.h"]),
++    deps = [":field_trials_header", "//third-party/webrtc/absl"],
++)
++
+ objc_library(
+     name = "webrtc_objc",
+     enable_modules = True,
+@@ -3310,6 +3319,7 @@ objc_library(
+         "-DRTC_DISABLE_METRICS",
+     ] + arch_specific_cflags + optimization_flags,
+     deps = [
++        ":webrtc_interface_headers",
+         "//third-party/boringssl:crypto",
+         "//third-party/boringssl:ssl",
+         "//third-party/opus",
+@@ -3379,6 +3389,7 @@ cc_library(
+         "-std=c++20",
+     ],
+     deps = [
++        ":webrtc_interface_headers",
+         "//third-party/boringssl:crypto",
+         "//third-party/boringssl:ssl",
+         "//third-party/opus",
+@@ -3443,6 +3454,7 @@ objc_library(
+         "//conditions:default": ["-DWEBRTC_IOS"],
+     }),
+     deps = [
++        ":webrtc_interface_headers",
+         "//third-party/webrtc/absl",
+     ],
+     visibility = ["//visibility:public"],

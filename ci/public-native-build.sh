@@ -3,54 +3,7 @@
 set -euo pipefail
 umask 077
 [[ "${RUNNER_DEBUG:-0}" == 0 ]] || { printf '%s\n' 'Debug execution is not allowed.' >&2; exit 1; }
-[[ "${GITHUB_REPOSITORY:-}" == 'Webdesign-ps/VisualGram' && "${GITHUB_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_TRIGGERING_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_REF:-}" == 'refs/heads/main' && "${GITHUB_RUN_ATTEMPT:-}" == 1 && ( "${GITHUB_EVENT_NAME:-}" == workflow_dispatch || "${GITHUB_EVENT_NAME:-}" == push ) ]] || { printf '%s\n' 'Unapproved repository or trigger.' >&2; exit 1; }
-
-# One-shot only, after the exact separately reviewed source-fix commit.
-if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then
-  if ! python3 - '915fe2bd21d48efe8e95e5b422fe8644fd99cfb6' <<'VALIDATE_PUSH'
-from pathlib import Path
-import json, os, subprocess, sys
-
-def require(condition):
-    if not condition:
-        raise RuntimeError("unexpected trigger metadata")
-
-def git(*args):
-    return subprocess.check_output(
-        ["git", *args], cwd=os.environ["GITHUB_WORKSPACE"], stderr=subprocess.DEVNULL
-    )
-
-try:
-    base = sys.argv[1]
-    env = os.environ
-    ev = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_bytes())
-    repo = ev["repository"]
-    require(env["GITHUB_REPOSITORY_ID"] == "1515779058")
-    require(env["GITHUB_REPOSITORY_OWNER_ID"] == "314584898")
-    require(env["GITHUB_ACTOR_ID"] == "314584898")
-    require(env["GITHUB_WORKFLOW_REF"] == "Webdesign-ps/VisualGram/.github/workflows/visualgram-public-encrypted.yml@refs/heads/main")
-    require(ev["sender"]["id"] == 314584898 and ev["sender"]["login"] == "Webdesign-ps")
-    require(repo["id"] == 1515779058 and repo["full_name"] == "Webdesign-ps/VisualGram")
-    require(repo["private"] is False and repo["owner"]["id"] == 314584898)
-    require(ev["ref"] == "refs/heads/main" and ev["before"] == base)
-    require(all(ev[key] is False for key in ("created", "deleted", "forced")))
-    head = env["GITHUB_SHA"]
-    require(ev["after"] == head == env["GITHUB_WORKFLOW_SHA"])
-    require(git("rev-parse", "HEAD").strip().decode("ascii") == head)
-    parents = git("rev-list", "--parents", "-n", "1", "HEAD").split()
-    require(parents == [head.encode("ascii"), base.encode("ascii")])
-    changes = git("diff", "--name-only", "-z", "--no-renames", base, "HEAD").split(b"\0")
-    require(changes[-1] == b"" and sorted(changes[:-1]) == sorted((
-        b".github/workflows/visualgram-public-encrypted.yml", b"ci/public-native-build.sh",
-    )))
-except (OSError, ValueError, KeyError, TypeError, RuntimeError, subprocess.SubprocessError):
-    raise SystemExit(1)
-VALIDATE_PUSH
-  then
-    printf '%s\n' 'Unapproved one-shot push; no native build started.' >&2
-    exit 1
-  fi
-fi
+[[ "${GITHUB_REPOSITORY:-}" == 'Webdesign-ps/VisualGram' && "${GITHUB_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_TRIGGERING_ACTOR:-}" == 'Webdesign-ps' && "${GITHUB_REF:-}" == 'refs/heads/main' && "${GITHUB_RUN_ATTEMPT:-}" == 1 && "${GITHUB_EVENT_NAME:-}" == workflow_dispatch ]] || { printf '%s\n' 'Unapproved repository or trigger.' >&2; exit 1; }
 
 source_dir="$RUNNER_TEMP/VisualGramClient"
 age_bin="$RUNNER_TEMP/vg-age/age/age"
@@ -66,22 +19,33 @@ export TMPDIR="$private/tmp"
 
 # Verify the exact one authorized public recipient. Its private identity is never on this runner.
 # All failures here report only static reasons; never echo variable values.
-if ! printf '%s  %s\n' '3af5ee013e2929b58545650bec463f18e5bec5a31af2da21491baa0f604fd5d7' "$recipient_file" | shasum -a 256 -c - > "$private/recipient-check.log" 2>&1; then
+if ! printf '%s  %s\n' '7c010d0b11473b170b0d4e6b7d6e6bc8bfd650313da054d3e6ceeb056e225520' "$recipient_file" | shasum -a 256 -c - > "$private/recipient-check.log" 2>&1; then
   printf '%s\n' 'Recipient pin verification failed.' >&2
   exit 1
 fi
 recipient="$(cat "$recipient_file")"
 [[ "$recipient" == age1pq1* && "$recipient" != *$'\n'* && ${#recipient} -eq 1959 ]] || { printf '%s\n' 'Invalid recipient.' >&2; exit 1; }
-[[ "${VISUALGRAM_API_ID:-}" =~ ^[1-9][0-9]{0,9}$ && "${VISUALGRAM_API_HASH:-}" =~ ^[0-9a-fA-F]{32}$ ]] || { printf '%s\n' 'Missing or invalid application credentials.' >&2; exit 1; }
-
 # GitHub masking is intentionally NOT our log confidentiality mechanism. Capture the whole
 # native process including all compiler and Bazel stdout/stderr in the private directory.
 # Do not enable shell tracing, upload these logs directly, or show tails on the public run.
 build_status=0
+if [[ "${VG_PREFLIGHT:-}" == passed ]]; then
+[[ "${VISUALGRAM_API_ID:-}" =~ ^[1-9][0-9]{0,9}$ && "${VISUALGRAM_API_HASH:-}" =~ ^[0-9a-fA-F]{32}$ ]] || { printf '%s\n' 'Missing or invalid application credentials.' >&2; exit 1; }
+
 (
   cd "$source_dir"
-  python3 tools/visualgram/build.py sideload --build-number "$GITHUB_RUN_NUMBER" --output "$private/result"
+  VG_LOCAL_CACHE="$RUNNER_TEMP/vg-disk" python3 tools/visualgram/build.py sideload --build-number "$GITHUB_RUN_NUMBER" --output "$private/result"
 ) > "$private/native-build.log" 2>&1 || build_status=$?
+else
+  # Only the public fixture values were present during preflight.
+  export VISUALGRAM_API_ID=123456789 VISUALGRAM_API_HASH=0123456789abcdef0123456789abcdef
+  build_status=86
+  mv "$RUNNER_TEMP/vg-preflight.log" "$private/native-build.log"
+fi
+
+if [[ "$build_status" == 0 ]]; then
+  python3 "$GITHUB_WORKSPACE/ci/verify_ipa.py" "$private/result" >> "$private/native-build.log" 2>&1 || build_status=88
+fi
 
 # Stop any accidental output if genuine native packaging did not finish. Validate exact
 # allow-listed result files and read hashes only locally, without logging plaintext digests.
@@ -142,7 +106,7 @@ assert blob.is_file() and not blob.is_symlink() and 100 < blob.stat().st_size <=
 with blob.open('rb') as handle:
     assert handle.readline(64) == b'age-encryption.org/v1\n'
     handle.seek(0); checksum = hashlib.file_digest(handle, 'sha256').hexdigest()
-receipt = {'schema':'visualgram-private-ciphertext-v1','algorithm':'age v1.4.0 native ML-KEM-768+X25519 recipient','recipient_file_sha256':'3af5ee013e2929b58545650bec463f18e5bec5a31af2da21491baa0f604fd5d7','ciphertext':'result.tar.age','ciphertext_sha256':checksum,'bytes':blob.stat().st_size,'kind':kind,'run_id':os.environ['GITHUB_RUN_ID'],'run_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'commit':os.environ['GITHUB_SHA']}
+receipt = {'schema':'visualgram-private-ciphertext-v1','algorithm':'age v1.4.0 native ML-KEM-768+X25519 recipient','recipient_file_sha256':'7c010d0b11473b170b0d4e6b7d6e6bc8bfd650313da054d3e6ceeb056e225520','ciphertext':'result.tar.age','ciphertext_sha256':checksum,'bytes':blob.stat().st_size,'kind':kind,'run_id':os.environ['GITHUB_RUN_ID'],'run_attempt':os.environ['GITHUB_RUN_ATTEMPT'],'commit':os.environ['GITHUB_SHA']}
 (folder / 'CIPHERTEXT-RECEIPT.json').write_text(json.dumps(receipt,indent=2)+'\n')
 PY
 then
