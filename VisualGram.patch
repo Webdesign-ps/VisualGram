@@ -3425,28 +3425,58 @@ index b692e0af6cf3a6e06a55c536cae9cbcc57a9e945..a50012c47fe00ba477abd2953af00260
  "NSLocationWhenInUseUsageDescription" = "친구에게 회원님의 위치를 전송할 경우 위치를 지도에 표시하기 위해 텔레그램이 위치 정보에 접근할 수 있어야 합니다.";
  "NSLocationAlwaysUsageDescription" = "친구에게 회원님의 위치를 전송할 경우 위치를 지도에 표시하기 위해 텔레그램이 위치 정보에 접근할 수 있어야 합니다. 애플워치에 위치 전송을 위해서도 필요합니다.";
 diff --git a/build-system/Make/Make.py b/build-system/Make/Make.py
-index 2c266a1a7155e5fcf78ddf7680135f6d337bfa18..94c070fc7c3ff75271124464692fd8b19027d8c2 100644
+index 2c266a1a71..e41516b762 100644
 --- a/build-system/Make/Make.py
 +++ b/build-system/Make/Make.py
-@@ -651,6 +651,17 @@ def build(bazel, arguments):
+@@ -20,6 +20,7 @@ import ICUImportCheck
+ import JSCImportCheck
+ import PostboxImportCheck
+ import QuickJSImportCheck
++from VisualGramPackaging import PACKAGING_FEATURE, unsigned_apple_rules_for_packaging
+ 
+ 
+ class ResolvedCodesigningData:
+@@ -651,6 +652,18 @@ def build(bazel, arguments):
      )
  
      bazel_command_line.set_configuration(arguments.configuration)
++    unsigned_device_package = False
 +    if arguments.visualGramLocalPackaging:
-+        if not arguments.xcodeManagedCodesigning or arguments.embedWatchApp:
-+            raise ValueError("VisualGram local packaging requires xcodeManagedCodesigning and no embedded Watch app")
++        if (not arguments.xcodeManagedCodesigning or arguments.embedWatchApp or
++                arguments.target is not None or arguments.codesigningInformationPath is not None or
++                arguments.gitCodesigningRepository is not None):
++            raise ValueError("VisualGram local packaging only supports the standalone Telegram app without a signing identity")
 +        bazel_command_line.set_disable_provisioning_profiles()
 +        bazel_command_line.common_build_args.append("--//Telegram:disableExtensions")
 +        if arguments.configuration == "release_arm64":
-+            # Packaging only: an Apple device will not run this archive unless an authorized
-+            # sideloader re-signs it with a valid Apple-issued provisioning profile.
-+            bazel_command_line.common_build_args.append("--features=disable_legacy_signing")
++            unsigned_device_package = True
 +        elif arguments.configuration != "debug_sim_arm64":
 +            raise ValueError("VisualGram local packaging supports release_arm64 or debug_sim_arm64")
      if arguments.embedWatchApp:
          if arguments.configuration in ('debug_arm64', 'release_arm64'):
              if arguments.watchApiId is None or arguments.watchApiHash is None:
-@@ -1094,6 +1105,11 @@ if __name__ == '__main__':
+@@ -673,7 +686,19 @@ def build(bazel, arguments):
+ 
+     bazel_command_line.set_split_swiftmodules(arguments.enableParallelSwiftmoduleGeneration)
+ 
+-    bazel_command_line.invoke_build()
++    if unsigned_device_package:
++        # The upstream rule unconditionally embeds a device profile, even with legacy
++        # signing off. A disposable rules module narrows this exception to the unsigned
++        # package, which still needs genuine Apple signing and provisioning to install.
++        with unsigned_apple_rules_for_packaging(os.getcwd()) as module:
++            bazel_command_line.common_build_args.extend([
++                "--features=disable_legacy_signing",
++                f"--features={PACKAGING_FEATURE}",
++                f"--override_module=rules_apple={module}",
++            ])
++            bazel_command_line.invoke_build()
++    else:
++        bazel_command_line.invoke_build()
+ 
+     # App Store review rejects a non-public libicucore function, and nothing before it does (ICUImportCheck.py).
+     # bazel-bin is this build's configuration now; a --target build makes no .ipa.
+@@ -1094,6 +1119,11 @@ if __name__ == '__main__':
          metavar='number'
      )
      add_project_and_build_common_arguments(buildParser)
@@ -3458,6 +3488,96 @@ index 2c266a1a7155e5fcf78ddf7680135f6d337bfa18..94c070fc7c3ff75271124464692fd8b1
      buildParser.add_argument(
          '--configuration',
          choices=[
+diff --git a/build-system/Make/VisualGramPackaging.py b/build-system/Make/VisualGramPackaging.py
+new file mode 100644
+index 0000000000..dd12e3d3f6
+--- /dev/null
++++ b/build-system/Make/VisualGramPackaging.py
+@@ -0,0 +1,84 @@
++"""Isolate the Bazel packaging-only compatibility fix from ordinary Apple signing."""
++
++from contextlib import contextmanager
++import hashlib
++from pathlib import Path
++import subprocess
++import tarfile
++import tempfile
++
++
++RULES_APPLE_PIN = "485016eb5b0948cc17307064e7977a6d68e94046"
++IOS_RULES_PATH = Path("apple/internal/ios_rules.bzl")
++IOS_RULES_SHA256 = "b6776b1c10a2c965f01259dd95ebe1b045afc5e22b3446b8ae81d44f11c3a7da"
++PACKAGING_FEATURE = "visualgram.unsigned_ipa_packaging"
++
++# Match only ios_application's intended embedding branch, not any extension or test.
++_ORIGINAL = b"""    if platform_prerequisites.platform.is_device:
++        processor_partials.append(
++            partials.provisioning_profile_partial(
++                actions = actions,
++                profile_artifact = provisioning_profile,
++                rule_label = label,
++            ),
++        )
++
++    processor_result = processor.process(
++"""
++_PACKAGING = b"""    # VisualGram packaging only. This output still requires an authorized Apple
++    # installation signature and provisioning profile; no profile is fabricated.
++    visualgram_unsigned_package = (
++        not provisioning_profile and
++        "disable_legacy_signing" in features and
++        "visualgram.unsigned_ipa_packaging" in features and
++        label.repo_name == "" and
++        label.package == "Telegram" and
++        label.name == "Telegram"
++    )
++    if platform_prerequisites.platform.is_device and not visualgram_unsigned_package:
++        processor_partials.append(
++            partials.provisioning_profile_partial(
++                actions = actions,
++                profile_artifact = provisioning_profile,
++                rule_label = label,
++            ),
++        )
++
++    processor_result = processor.process(
++"""
++
++
++def patched_ios_rule(source):
++    if hashlib.sha256(source).hexdigest() != IOS_RULES_SHA256:
++        raise ValueError("Unexpected pinned rules_apple iOS rule; review the packaging patch.")
++    before, app, rest = source.partition(b"def _ios_application_impl(")
++    body, clip, after = rest.partition(b"def _ios_app_clip_impl(")
++    if not app or not clip or body.count(_ORIGINAL) != 1:
++        raise ValueError("Missing pinned ios_application provisioning branch.")
++    return before + app + body.replace(_ORIGINAL, _PACKAGING, 1) + clip + after
++
++
++@contextmanager
++def unsigned_apple_rules_for_packaging(base_path):
++    """Copy only committed dependency bytes; patch the temporary Bazel module."""
++    source = Path(base_path) / "build-system" / "bazel-rules" / "rules_apple"
++    commit = subprocess.check_output(
++        ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
++    ).strip()
++    if commit != RULES_APPLE_PIN:
++        raise ValueError("Unexpected rules_apple commit; restore the pinned submodule.")
++    with tempfile.TemporaryDirectory(prefix="visualgram-apple-rules-") as temporary:
++        directory = Path(temporary)
++        module = directory / "rules_apple"
++        module.mkdir()
++        archive = directory / "pinned-rules.tar"
++        subprocess.run(
++            ["git", "-C", str(source), "archive", "--format=tar",
++             "--output", str(archive), RULES_APPLE_PIN], check=True
++        )
++        with tarfile.open(archive, "r:") as contents:
++            contents.extractall(path=module, filter="data")
++        archive.unlink()
++        ios_rule = module / IOS_RULES_PATH
++        ios_rule.write_bytes(patched_ios_rule(ios_rule.read_bytes()))
++        yield module
 diff --git a/submodules/SettingsUI/BUILD b/submodules/SettingsUI/BUILD
 index 026ef03be29b0bf54a3222f893fc7c2431dff044..6ed18b11d6e004345e5aaa853642306e75b2ebc5 100644
 --- a/submodules/SettingsUI/BUILD
@@ -5699,20 +5819,24 @@ index 0000000000..2c5e4ce4e5
 +printf '%s\n' 'Swift syntax parsed: 10 patch-relevant source files; Apple SDK type checking not executed.'
 diff --git a/tools/visualgram/test_build.py b/tools/visualgram/test_build.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..c7d99b4657e1ffd1339293ca192e17e631784c75
+index 0000000000..6fa954fa3c
 --- /dev/null
 +++ b/tools/visualgram/test_build.py
-@@ -0,0 +1,57 @@
+@@ -0,0 +1,89 @@
 +"""Platform-independent preflight contract tests. Values below are test fixtures only."""
 +import importlib.util
 +from pathlib import Path
 +import subprocess
++import sys
 +import unittest
++from unittest import mock
 +
 +path = Path(__file__).with_name("build.py")
 +spec = importlib.util.spec_from_file_location("visualgram_build", path)
 +build = importlib.util.module_from_spec(spec)
 +spec.loader.exec_module(build)
++sys.path.insert(0, str(build.ROOT / "build-system" / "Make"))
++import VisualGramPackaging as packaging
 +
 +FIXTURE = {"VISUALGRAM_API_ID": "123456789", "VISUALGRAM_API_HASH": "0123456789abcdef" * 2}
 +
@@ -5756,6 +5880,34 @@ index 0000000000000000000000000000000000000000..c7d99b4657e1ffd1339293ca192e17e6
 +        result = subprocess.run(["python3", str(path), "--help"], capture_output=True, text=True)
 +        self.assertEqual(result.returncode, 0)
 +        self.assertIn("sideload", result.stdout)
++
++
++class DevicePackagingTests(unittest.TestCase):
++    def test_only_one_ios_application_branch_is_changed(self):
++        root = build.ROOT / "build-system" / "bazel-rules" / "rules_apple"
++        original = (root / packaging.IOS_RULES_PATH).read_bytes()
++        with packaging.unsigned_apple_rules_for_packaging(build.ROOT) as module:
++            self.assertTrue((module / "MODULE.bazel").is_file())
++            self.assertFalse((module / ".git").exists())
++            edited = (module / packaging.IOS_RULES_PATH).read_bytes()
++            self.assertEqual(edited.count(packaging._PACKAGING), 1)
++            self.assertEqual(edited.replace(packaging._PACKAGING, packaging._ORIGINAL, 1), original)
++            self.assertEqual((root / packaging.IOS_RULES_PATH).read_bytes(), original)
++        self.assertFalse(module.exists())
++
++    def test_failed_build_still_drops_the_override(self):
++        with self.assertRaisesRegex(RuntimeError, "simulated build failure"):
++            with packaging.unsigned_apple_rules_for_packaging(build.ROOT) as module:
++                raise RuntimeError("simulated build failure")
++        self.assertFalse(module.exists())
++
++    def test_unexpected_source_or_dependency_commit_fails_closed(self):
++        with self.assertRaisesRegex(ValueError, "Unexpected pinned rules_apple"):
++            packaging.patched_ios_rule(b"unreviewed rule source")
++        with mock.patch.object(packaging.subprocess, "check_output", return_value="not-the-pin"):
++            with self.assertRaisesRegex(ValueError, "Unexpected rules_apple commit"):
++                with packaging.unsigned_apple_rules_for_packaging(build.ROOT):
++                    self.fail("unreviewed dependency must never reach Bazel")
 +
 +
 +if __name__ == "__main__":
