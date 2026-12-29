@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          printf '%s  %s\n' '92019bf113051de6cc1de59d7130bcfe96e26932fd12561068fc10ef482b0b4d' VisualGram.patch | shasum -a 256 -c -
+          printf '%s  %s\n' '700bc1b992d70aff7763e1ad3da8e5409f98e85f6fae5dcf1193b6ff2907ed98' VisualGram.patch | shasum -a 256 -c -
           bash bootstrap.sh "$RUNNER_TEMP/VisualGramClient"
           cd "$RUNNER_TEMP/VisualGramClient"
           test "$(git rev-parse HEAD)" = 4334a025cfdfcbf10ed5d98d5f07914797e7c19f

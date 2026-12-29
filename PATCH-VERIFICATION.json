@@ -59,8 +59,8 @@
     {
       "operation": "M",
       "path": "build-system/Make/Make.py",
-      "bytes": 66745,
-      "sha256": "c64ace054bcda11ab5c725941173f5df09d628a74c42c300d678f9cc3449cf4f"
+      "bytes": 67905,
+      "sha256": "274a34ef25681f3625b805d786b2f4c400aa7df537c164c5ed7e801a7a883960"
     },
     {
       "operation": "A",
@@ -89,8 +89,8 @@
     {
       "operation": "A",
       "path": "submodules/SettingsUI/Sources/VisualGram/VisualGramSettings.swift",
-      "bytes": 33968,
-      "sha256": "0b289a3acba690a3d7c772d1fa9fec923dceed2f13a86e708e498febed9fc124"
+      "bytes": 34404,
+      "sha256": "3db4f3e698b9f9dfe0955edfd391b44f320db6f2c37224e24b4875cf8f63a90c"
     },
     {
       "operation": "A",
@@ -161,8 +161,8 @@
     {
       "operation": "A",
       "path": "tools/visualgram/test_build.py",
-      "bytes": 4545,
-      "sha256": "7d7dda66b4c279cd675e0b0a5c399b63c984e4f1c8021ecd1efdcb2d22e8ae8e"
+      "bytes": 8825,
+      "sha256": "05e0f88eafe9e16cdbc466f9226fcdfdd6bd7237066fcead8c626e8c17c2e3e5"
     },
     {
       "operation": "A",
@@ -171,17 +171,18 @@
       "sha256": "4008cf230434b6ec95dc1ff8c67e5713aaff3f3605a2809873181473109a5fc7"
     }
   ],
-  "patch_sha256": "92019bf113051de6cc1de59d7130bcfe96e26932fd12561068fc10ef482b0b4d",
-  "previous_patch_sha256": "7e29ee8c6a417aa3b35890caf1310666b12b1aa47f336f51baaa6a7a30fe778f",
+  "patch_sha256": "700bc1b992d70aff7763e1ad3da8e5409f98e85f6fae5dcf1193b6ff2907ed98",
+  "previous_patch_sha256": "92019bf113051de6cc1de59d7130bcfe96e26932fd12561068fc10ef482b0b4d",
   "fixed_paths": [
     "build-system/Make/Make.py",
-    "build-system/Make/VisualGramPackaging.py",
+    "submodules/SettingsUI/Sources/VisualGram/VisualGramSettings.swift",
     "tools/visualgram/test_build.py"
   ],
   "previous_macos_check": {
-    "run_id": 52448026649,
+    "source_head": "4122269ef026daad212dc700db58d3cff95bd57d",
+    "run_number": 4,
     "toolchain": "Xcode 27.1; iPhoneOS 27.1",
-    "result": "source checks passed; native analysis stopped before compilation because ios_application required an embedded provisioning profile",
+    "result": "source and device analysis passed; native execution reached action 1590 of 14654, then XibCompile tagged no-sandbox could not execute with sandbox-only strategy",
     "sdk_typecheck": false
   }
 }

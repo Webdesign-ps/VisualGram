@@ -3425,7 +3425,7 @@ index b692e0af6cf3a6e06a55c536cae9cbcc57a9e945..a50012c47fe00ba477abd2953af00260
  "NSLocationWhenInUseUsageDescription" = "친구에게 회원님의 위치를 전송할 경우 위치를 지도에 표시하기 위해 텔레그램이 위치 정보에 접근할 수 있어야 합니다.";
  "NSLocationAlwaysUsageDescription" = "친구에게 회원님의 위치를 전송할 경우 위치를 지도에 표시하기 위해 텔레그램이 위치 정보에 접근할 수 있어야 합니다. 애플워치에 위치 전송을 위해서도 필요합니다.";
 diff --git a/build-system/Make/Make.py b/build-system/Make/Make.py
-index 2c266a1a71..e41516b762 100644
+index 2c266a1a71..17e81c946d 100644
 --- a/build-system/Make/Make.py
 +++ b/build-system/Make/Make.py
 @@ -20,6 +20,7 @@ import ICUImportCheck
@@ -3436,10 +3436,69 @@ index 2c266a1a71..e41516b762 100644
  
  
  class ResolvedCodesigningData:
-@@ -651,6 +652,18 @@ def build(bazel, arguments):
+@@ -49,6 +50,7 @@ class BazelCommandLine:
+         self.continue_on_error = False
+         self.show_actions = False
+         self.enable_sandbox = False
++        self.apple_packaging_fallback = False
+         self.disable_provisioning_profiles = False
+         self.profile_swift = False
+         self.embed_watch_app = False
+@@ -136,8 +138,9 @@ class BazelCommandLine:
+     def set_show_actions(self, show_actions):
+         self.show_actions = show_actions
+ 
+-    def set_enable_sandbox(self, enable_sandbox):
++    def set_enable_sandbox(self, enable_sandbox, apple_packaging_fallback=False):
+         self.enable_sandbox = enable_sandbox
++        self.apple_packaging_fallback = apple_packaging_fallback
+ 
+     def set_split_swiftmodules(self, value):
+         self.split_submodules = value
+@@ -148,7 +151,7 @@ class BazelCommandLine:
+     def set_profile_swift(self, value):
+         self.profile_swift = value
+ 
+-    def set_configuration(self, configuration):
++    def set_configuration(self, configuration, generate_dsyms=True):
+         if configuration == 'debug_arm64':
+             self.configuration_args = [
+                 # bazel debug build configuration
+@@ -199,6 +202,12 @@ class BazelCommandLine:
+                 # Require DSYM files as build output.
+                 '--output_groups=+dsyms',
+             ] + self.common_release_args
++            if not generate_dsyms:
++                # The local re-signable package does not ship crash-symbol archives.
++                # Skip unconsumed dSYMs to save disk and build time, not app resources.
++                self.configuration_args.remove('--apple_generate_dsym')
++                self.configuration_args.remove('--output_groups=+dsyms')
++                self.configuration_args.append('--noapple_generate_dsym')
+         else:
+             raise Exception('Unknown configuration {}'.format(configuration))
+         # The message-widget runtime's JSC backend, in every configuration: JSC ships (spec D11, the user's decision of
+@@ -305,7 +314,14 @@ class BazelCommandLine:
+             combined_arguments += ['--subcommands']
+ 
+         if self.enable_sandbox:
+-            combined_arguments += ['--spawn_strategy=sandboxed']
++            # Pinned rules_apple uses this same ordered strategy in its own .bazelrc:
++            # ordinary actions keep the sandbox; Xcode actions explicitly marked
++            # no-sandbox (such as XibCompile/StoryboardCompile) may execute locally.
++            # Restrict this compatibility fallback to VisualGram local packaging.
++            combined_arguments += [
++                '--spawn_strategy=sandboxed,local' if self.apple_packaging_fallback
++                else '--spawn_strategy=sandboxed'
++            ]
+ 
+         if self.disable_provisioning_profiles:
+             combined_arguments += ['--//Telegram:disableProvisioningProfiles']
+@@ -650,7 +666,19 @@ def build(bazel, arguments):
+         additional_codesigning_output_path=None
      )
  
-     bazel_command_line.set_configuration(arguments.configuration)
+-    bazel_command_line.set_configuration(arguments.configuration)
++    bazel_command_line.set_configuration(arguments.configuration, generate_dsyms=not arguments.visualGramLocalPackaging)
 +    unsigned_device_package = False
 +    if arguments.visualGramLocalPackaging:
 +        if (not arguments.xcodeManagedCodesigning or arguments.embedWatchApp or
@@ -3455,7 +3514,13 @@ index 2c266a1a71..e41516b762 100644
      if arguments.embedWatchApp:
          if arguments.configuration in ('debug_arm64', 'release_arm64'):
              if arguments.watchApiId is None or arguments.watchApiHash is None:
-@@ -673,7 +686,19 @@ def build(bazel, arguments):
+@@ -668,12 +696,24 @@ def build(bazel, arguments):
+     bazel_command_line.set_custom_target(arguments.target)
+     bazel_command_line.set_continue_on_error(arguments.continueOnError)
+     bazel_command_line.set_show_actions(arguments.showActions)
+-    bazel_command_line.set_enable_sandbox(arguments.sandbox)
++    bazel_command_line.set_enable_sandbox(arguments.sandbox, apple_packaging_fallback=arguments.visualGramLocalPackaging)
+     bazel_command_line.set_profile_swift(arguments.profileSwift)
  
      bazel_command_line.set_split_swiftmodules(arguments.enableParallelSwiftmoduleGeneration)
  
@@ -3476,7 +3541,7 @@ index 2c266a1a71..e41516b762 100644
  
      # App Store review rejects a non-public libicucore function, and nothing before it does (ICUImportCheck.py).
      # bazel-bin is this build's configuration now; a --target build makes no .ipa.
-@@ -1094,6 +1119,11 @@ if __name__ == '__main__':
+@@ -1094,6 +1134,11 @@ if __name__ == '__main__':
          metavar='number'
      )
      add_project_and_build_common_arguments(buildParser)
@@ -4081,10 +4146,10 @@ index 0000000000000000000000000000000000000000..ea9009ff27c401aad23fcef58ed147b2
 +}
 diff --git a/submodules/SettingsUI/Sources/VisualGram/VisualGramSettings.swift b/submodules/SettingsUI/Sources/VisualGram/VisualGramSettings.swift
 new file mode 100644
-index 0000000000000000000000000000000000000000..15df4119c113f3cde7b7b6c830624d834b2b176f
+index 0000000000..ae2628430c
 --- /dev/null
 +++ b/submodules/SettingsUI/Sources/VisualGram/VisualGramSettings.swift
-@@ -0,0 +1,786 @@
+@@ -0,0 +1,802 @@
 +import Foundation
 +import SwiftUI
 +import UIKit
@@ -4323,24 +4388,22 @@ index 0000000000000000000000000000000000000000..15df4119c113f3cde7b7b6c830624d83
 +        .sheet(item: self.$sheet) { item in
 +            switch item {
 +            case .profile:
-+                NavigationView {
++                VisualGramNavigationContainer {
 +                    VisualGramAppearanceEditor(preferences: self.preferences, emoji: self.emoji) {
 +                        self.emoji.readSavedCache(self.preferences.document.appearance.emojiDocumentID)
 +                        self.sheet = nil
 +                    }
 +                }
-+                .navigationViewStyle(.stack)
 +                .tint(self.preferences.tint)
 +                .preferredColorScheme(self.preferences.colorScheme)
 +            case .catalog:
-+                NavigationView {
++                VisualGramNavigationContainer {
 +                    VisualGramCatalogScreen(preferences: self.preferences, catalog: self.catalog) { self.sheet = nil }
 +                }
-+                .navigationViewStyle(.stack)
 +                .tint(self.preferences.tint)
 +                .preferredColorScheme(self.preferences.colorScheme)
 +            case let .gift(gift):
-+                NavigationView {
++                VisualGramNavigationContainer {
 +                    VisualGramGiftEditor(preferences: self.preferences, catalog: self.catalog, gift: gift, isNew: false) { self.sheet = nil }
 +                        .toolbar {
 +                            ToolbarItem(placement: .cancellationAction) {
@@ -4348,7 +4411,6 @@ index 0000000000000000000000000000000000000000..15df4119c113f3cde7b7b6c830624d83
 +                            }
 +                        }
 +                }
-+                .navigationViewStyle(.stack)
 +                .tint(self.preferences.tint)
 +                .preferredColorScheme(self.preferences.colorScheme)
 +            }
@@ -4424,6 +4486,25 @@ index 0000000000000000000000000000000000000000..15df4119c113f3cde7b7b6c830624d83
 +                .foregroundStyle(value.isEmpty ? .secondary : .primary)
 +        }
 +        .accessibilityElement(children: .combine)
++    }
++}
++
++// Prefer modern native stacks; keep the original stack layout on iOS 15 only.
++@available(iOS 15.0, *)
++private struct VisualGramNavigationContainer<Content: View>: View {
++    private let content: Content
++
++    init(@ViewBuilder content: () -> Content) {
++        self.content = content()
++    }
++
++    var body: some View {
++        if #available(iOS 16.0, *) {
++            NavigationStack { self.content }
++        } else {
++            NavigationView { self.content }
++                .navigationViewStyle(.stack)
++        }
 +    }
 +}
 +
@@ -5819,15 +5900,18 @@ index 0000000000..2c5e4ce4e5
 +printf '%s\n' 'Swift syntax parsed: 10 patch-relevant source files; Apple SDK type checking not executed.'
 diff --git a/tools/visualgram/test_build.py b/tools/visualgram/test_build.py
 new file mode 100644
-index 0000000000..6fa954fa3c
+index 0000000000..433a67b133
 --- /dev/null
 +++ b/tools/visualgram/test_build.py
-@@ -0,0 +1,89 @@
+@@ -0,0 +1,157 @@
 +"""Platform-independent preflight contract tests. Values below are test fixtures only."""
 +import importlib.util
++from contextlib import redirect_stdout
++import io
 +from pathlib import Path
 +import subprocess
 +import sys
++from types import SimpleNamespace
 +import unittest
 +from unittest import mock
 +
@@ -5837,6 +5921,7 @@ index 0000000000..6fa954fa3c
 +spec.loader.exec_module(build)
 +sys.path.insert(0, str(build.ROOT / "build-system" / "Make"))
 +import VisualGramPackaging as packaging
++import Make as telegram_make
 +
 +FIXTURE = {"VISUALGRAM_API_ID": "123456789", "VISUALGRAM_API_HASH": "0123456789abcdef" * 2}
 +
@@ -5908,6 +5993,70 @@ index 0000000000..6fa954fa3c
 +            with self.assertRaisesRegex(ValueError, "Unexpected rules_apple commit"):
 +                with packaging.unsigned_apple_rules_for_packaging(build.ROOT):
 +                    self.fail("unreviewed dependency must never reach Bazel")
++
++    def command_for_mode(self, configuration, local_packaging):
++        # Exercise the actual Make.py build entry point, stopping immediately
++        # before the external Bazel process. No SDK or Apple identity is fabricated.
++        args = SimpleNamespace(
++            overrideBazelVersion=None, overrideXcodeVersion=None, bazelUserRoot=None,
++            lock=True, cacheDir=None, cacheHost=None, configuration=configuration,
++            visualGramLocalPackaging=local_packaging,
++            xcodeManagedCodesigning=local_packaging, embedWatchApp=False, target=None,
++            codesigningInformationPath=None if local_packaging else "/unused-signed-fixture",
++            gitCodesigningRepository=None, buildNumber=123, continueOnError=False,
++            showActions=False, sandbox=True, profileSwift=False,
++            enableParallelSwiftmoduleGeneration=False, outputBuildArtifactsPath=None,
++        )
++        with (
++            mock.patch.object(telegram_make, "BuildEnvironment", return_value=SimpleNamespace(bazel_path="fixture-bazel")),
++            mock.patch.object(telegram_make, "resolve_configuration"),
++            mock.patch.object(telegram_make.PostboxImportCheck, "run", return_value=0),
++            mock.patch.object(telegram_make.QuickJSImportCheck, "run", return_value=0),
++            mock.patch.object(telegram_make.ICUImportCheck, "run", return_value=0),
++            mock.patch.object(telegram_make.JSCImportCheck, "run", return_value=0),
++            mock.patch.object(telegram_make, "unsigned_apple_rules_for_packaging", side_effect=lambda _: packaging.unsigned_apple_rules_for_packaging(build.ROOT)),
++            mock.patch.object(telegram_make, "call_executable") as execute,
++            redirect_stdout(io.StringIO()),
++        ):
++            telegram_make.build("fixture-bazel", args)
++        execute.assert_called_once()
++        return execute.call_args.args[0]
++
++    def test_native_packaging_scheduler_matches_pinned_apple_rules(self):
++        flags = self.command_for_mode("release_arm64", True)
++        rules_rc = build.ROOT / "build-system/bazel-rules/rules_apple/.bazelrc"
++        self.assertIn("build --spawn_strategy=sandboxed,local", rules_rc.read_text().splitlines())
++        self.assertEqual([flag for flag in flags if flag.startswith("--spawn_strategy=")],
++                         ["--spawn_strategy=sandboxed,local"])
++        self.assertIn("--features=disable_legacy_signing", flags)
++        self.assertIn("--//Telegram:disableProvisioningProfiles", flags)
++        self.assertIn("--//Telegram:disableExtensions", flags)
++        self.assertIn("--lockfile_mode=error", flags)
++        self.assertIn("--ios_multi_cpus=arm64", flags)
++        self.assertIn("--features=swift.opt_uses_wmo", flags)
++        self.assertIn("--noapple_generate_dsym", flags)
++        self.assertNotIn("--apple_generate_dsym", flags)
++        self.assertNotIn("--output_groups=+dsyms", flags)
++
++    def test_signed_device_and_ordinary_sandbox_remain_unchanged(self):
++        flags = self.command_for_mode("release_arm64", False)
++        self.assertEqual([flag for flag in flags if flag.startswith("--spawn_strategy=")],
++                         ["--spawn_strategy=sandboxed"])
++        self.assertIn("--apple_generate_dsym", flags)
++        self.assertIn("--output_groups=+dsyms", flags)
++        self.assertNotIn("--noapple_generate_dsym", flags)
++        self.assertNotIn("--features=disable_legacy_signing", flags)
++        self.assertNotIn("--//Telegram:disableProvisioningProfiles", flags)
++        self.assertNotIn("--//Telegram:disableExtensions", flags)
++        self.assertFalse(any(flag.startswith("--override_module=") for flag in flags))
++
++    def test_local_simulator_keeps_sandbox_first_and_simulator_architecture(self):
++        flags = self.command_for_mode("debug_sim_arm64", True)
++        self.assertEqual([flag for flag in flags if flag.startswith("--spawn_strategy=")],
++                         ["--spawn_strategy=sandboxed,local"])
++        self.assertIn("--ios_multi_cpus=sim_arm64", flags)
++        self.assertNotIn("--features=disable_legacy_signing", flags)
++        self.assertFalse(any(flag.startswith("--override_module=") for flag in flags))
 +
 +
 +if __name__ == "__main__":
