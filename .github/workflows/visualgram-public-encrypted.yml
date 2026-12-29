@@ -1,6 +1,10 @@
 name: VisualGram public-source encrypted iPhone build
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/visualgram-public-encrypted.yml'
   workflow_dispatch:
     inputs:
       enable_encrypted_public_build:
@@ -18,7 +22,9 @@ concurrency:
 
 jobs:
   native:
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'Webdesign-ps/VisualGram' && github.repository_id == '1515779058' && github.repository_owner == 'Webdesign-ps' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == 'Webdesign-ps' && github.triggering_actor == 'Webdesign-ps' && github.run_attempt == 1 && inputs.enable_encrypted_public_build
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.repository == 'Webdesign-ps/VisualGram' && github.repository_id == '1515779058' && github.repository_owner == 'Webdesign-ps' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == 'Webdesign-ps' && github.triggering_actor == 'Webdesign-ps' && github.run_attempt == 1 && inputs.enable_encrypted_public_build)
+      || (github.event_name == 'push' && github.repository == 'Webdesign-ps/VisualGram' && github.repository_id == '1515779058' && github.repository_owner == 'Webdesign-ps' && github.repository_owner_id == '314584898' && github.event.repository.private == false && github.ref == 'refs/heads/main' && github.actor == 'Webdesign-ps' && github.actor_id == '314584898' && github.triggering_actor == 'Webdesign-ps' && github.event.sender.id == 314584898 && github.event.sender.login == 'Webdesign-ps' && github.event.before == '2cf317d95ba94851bf727b11599843241f557c2a' && github.event.after == github.sha && github.event.created == false && github.event.deleted == false && github.event.forced == false && github.run_attempt == 1)
     # Standard GitHub-hosted runner; public-repository compute is included free.
     # No larger/paid runners, caches, matrix or automatic reruns.
     runs-on: xcode-27
@@ -27,18 +33,22 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          fetch-depth: 1
+          fetch-depth: 2
       - name: Check the Apple toolchain and immutable public inputs without app secrets
         shell: bash
         run: |
           set -euo pipefail
           umask 077
+          if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then
+            [[ "$(git rev-list --parents -n 1 HEAD)" == "$GITHUB_SHA 2cf317d95ba94851bf727b11599843241f557c2a" ]]
+            [[ "$(git diff --name-only --no-renames 2cf317d95ba94851bf727b11599843241f557c2a HEAD)" == $'.github/workflows/visualgram-public-encrypted.yml\nci/public-native-build.sh' ]]
+          fi
           [[ "${RUNNER_DEBUG:-0}" == 0 ]] || { echo 'Disable runner debug before building.' >&2; exit 1; }
           [[ "$(uname -m)" == arm64 && "$(sw_vers -productVersion | cut -d. -f1)" == 27 ]]
           [[ "$(xcodebuild -version | sed -n '1p')" == 'Xcode 27.1' ]] || { echo 'Exact Xcode 27.1 unavailable.' >&2; exit 1; }
           printf '%s  %s\n' '700bc1b992d70aff7763e1ad3da8e5409f98e85f6fae5dcf1193b6ff2907ed98' VisualGram.patch | shasum -a 256 -c -
           printf '%s  %s\n' 'b3cdaabcaa6b173390be4a48a14a57853aff34ad0014c83e927389e7934987ad' bootstrap.sh | shasum -a 256 -c -
-          printf '%s  %s\n' 'ce9fd7f2fbef5c5d0ae78ee72f390396fc0e2e7b82671dbe49be376f7f754bf3' ci/public-native-build.sh | shasum -a 256 -c -
+          printf '%s  %s\n' '6993efd2373f5874f85e3188b074446cd03e98026aeeaf712ae32cc2208a1c45' ci/public-native-build.sh | shasum -a 256 -c -
           printf '%s  %s\n' '3af5ee013e2929b58545650bec463f18e5bec5a31af2da21491baa0f604fd5d7' ci/age-recipient.txt | shasum -a 256 -c -
           xcodebuild -version
       - name: Install and verify pinned native age encryption binary
